@@ -107,6 +107,10 @@ class Bell:
         for page, t in self.brain.comments.all_threads():
             if t["kind"] != "comment" or not mentor_can_read(page):
                 continue
+            if page.startswith("meetings/"):
+                filter_meeting = getattr(self.brain, "filter_meeting_comments_for_mentor", None)
+                if filter_meeting is not None and not filter_meeting(page, [t]):
+                    continue
             name = self.title(page, titles)
             if t.get("slug") != me and mentions(t.get("text"), member):
                 note(t["at"], t["by"], f"mentioned you in a comment on {name}", self.page_url(page, f"#t-{t['id']}"), t.get("text"))

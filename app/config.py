@@ -101,6 +101,8 @@ def parse_team(raw: str) -> Team:
         )
         if member.role not in ROLES:
             raise ValueError(f"role must be one of {', '.join(ROLES)}: {item!r}")
+        if member.mentor and member.admin:
+            raise ValueError(f"A mentor cannot also be an admin: {item!r}")
         if not member.name:
             raise ValueError(f"Team member needs a name: {item!r}")
         if member.email and "@" not in member.email:

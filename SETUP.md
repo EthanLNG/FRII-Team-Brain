@@ -23,7 +23,7 @@ Before running a single command, send the admin a clear, friendly message settin
   - Hosting a small team on **Google Cloud Run + Firestore + Secret Manager** normally costs **near zero** (often inside the free tier, typically under $1 to $2/month).
   - Every new Google Cloud user gets **$300 in free credits**, which more than covers hosting costs.
   - We can also optionally add a **hard monthly spending cap** (`budget-guard/`) that automatically turns off billing if spend ever approaches your chosen limit.
-  - In addition, **Cloudflare is completely free** for static hosting, custom domains, and DNS if your team ever wants a free custom domain or static companion site alongside the Cloud Run backend.
+  - Both the **full web portal GUI** and the **MCP server** deploy together automatically on Google Cloud Run in one service. If your team later wants a custom domain (like `brain.yourteam.org`) or a separate static public site, **Cloudflare** offers free DNS and static hosting on top.
 - **What we will need**:
   - A GitHub account (logged in on the web and ideally with `gh` CLI)
   - A Google account (for Google Cloud and OAuth sign-in)
@@ -314,12 +314,13 @@ From inside your server repo directory (`<team>-brain-server`):
    BRAIN_TIMEZONE: "<Your IANA Timezone>"
    TEAM_JSON: '[{"name":"Admin Full Name","email":"admin@gmail.com","slug":"admin-slug","admin":true,"role":"member"}]'
    ```
-3. Deploy to Cloud Run:
+3. Deploy to Cloud Run (keeping `--max-instances=1` so in-process locking and GitHub webhook sync stay atomic on a single instance and scaling costs stay predictable):
    ```bash
    gcloud run deploy "$SERVICE_NAME" \
      --source . \
      --region "$GCP_REGION" \
      --service-account "$SA_EMAIL" \
+     --max-instances=1 \
      --allow-unauthenticated \
      --env-vars-file /tmp/team-brain-env.yaml \
      --set-secrets="GOOGLE_CLIENT_ID=brain-google-client-id:latest,GOOGLE_CLIENT_SECRET=brain-google-client-secret:latest,JWT_SIGNING_KEY=brain-jwt-signing-key:latest,STORAGE_ENCRYPTION_KEY=brain-storage-encryption-key:latest,SESSION_SECRET=brain-session-secret:latest,DEPLOY_KEY=brain-deploy-key:latest,GITHUB_WEBHOOK_SECRET=brain-github-webhook-secret:latest"
@@ -366,8 +367,8 @@ Verify it reports `Added webhook ...` (or `Webhook already exists`).
 
 Ask the admin if they want either of these optional extras (they can also add them later):
 
-- **Optional hard monthly spend guard (`budget-guard/`)**: Google Cloud budgets only send email alerts; `budget-guard/main.py` makes the cap hard by unlinking billing if monthly spend hits 90% of your budget (for example, $10/month). To enable it later, create a Pub/Sub topic `budget-alerts`, attach a Google Cloud Budget on `$GCP_PROJECT` publishing to `budget-alerts`, deploy `budget-guard/` as a private Cloud Run function with `TARGET_PROJECT=$GCP_PROJECT` and `TRIGGER_SHARE=0.9`, grant its service account `roles/billing.projectManager` on `$GCP_PROJECT`, and wire a push subscription from `budget-alerts` to the function. (Your content always remains safe in GitHub.)
-- **Optional free Cloudflare custom domain / companion site**: Cloudflare's free plan provides free DNS, SSL, and Cloudflare Pages for static sites. If the team wants a custom domain (like `brain.yourteam.org`), point DNS in Cloudflare to a Cloud Run domain mapping, update `BASE_URL`, and add the custom domain's two OAuth redirect URIs in Google Cloud Console.
+- **Optional hard monthly spend guard (`budget-guard/`)**: Google Cloud budgets only send email alerts; `budget-guard/main.py` makes the cap hard by unlinking billing if monthly spend hits 90% of your budget (for example, $10/month). To enable it later, create a Pub/Sub topic `budget-alerts`, attach a Google Cloud Budget on `$GCP_PROJECT` publishing to `budget-alerts`, deploy `budget-guard/` as a private Cloud Run function using `--no-allow-unauthenticated` with `TARGET_PROJECT=$GCP_PROJECT` and `TRIGGER_SHARE=0.9`, grant its service account `roles/billing.projectManager` on `$GCP_PROJECT`, and wire an authenticated Pub/Sub push subscription from `budget-alerts` to the function. (Your content always remains safe in GitHub.)
+- **Optional free Cloudflare custom domain**: Your full web portal GUI and MCP server are already live together on Cloud Run. If the team also wants a branded custom domain (like `brain.yourteam.org`), Cloudflare's free plan provides free DNS and SSL: point DNS in Cloudflare to a Cloud Run domain mapping, update `BASE_URL`, and add the custom domain's two OAuth redirect URIs in Google Cloud Console.
 
 ### 3.11 Verify live sign-in (Milestone Check!)
 

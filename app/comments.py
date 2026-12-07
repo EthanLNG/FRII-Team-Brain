@@ -351,10 +351,11 @@ class CommentBoard:
     def _person(self, actor: Actor) -> dict[str, str]:
         return {"by": actor.member.name, "slug": actor.member.slug, "via": actor.via, "at": self.now()}
 
-    def _based_on(self, based_on: str | None) -> str | None:
+    def _based_on(self, based_on: str | None, member=None) -> str | None:
         if not (based_on or "").strip():
             return None
         path = normalize_path(based_on)
+        self._check_mentor_page(member, path)
         if not self.repo.exists(path):
             raise RuleError(f"based_on: there's no page at {path}.")
         return path
@@ -474,9 +475,15 @@ class CommentBoard:
         self._check_mentor_page(actor.member, target)
         target = self.target(target)
         text = clean(text, "comment")
-        based = self._based_on(based_on)
+        based = self._based_on(based_on, actor.member)
         page_text = self.repo.read(target) or ""
-        anchor, passage = self._anchor(target, page_text, block, passage)
+        if self._is_restricted_mentor(actor.member) and target.startswith("meetings/"):
+            from .brain import mentor_meeting_text
+
+            anchor_source = mentor_meeting_text(page_text)
+        else:
+            anchor_source = page_text
+        anchor, passage = self._anchor(target, anchor_source, block, passage)
         holder: dict[str, Any] = {}
 
         def build(data):
@@ -529,7 +536,7 @@ class CommentBoard:
                 "with decided_by and where."
             )
         reason = clean(reason, "reason", required=block is None)
-        based = self._based_on(based_on)
+        based = self._based_on(based_on, actor.member)
         page_text = self.repo.read(target) or ""
         if block:
             anchor, _ = self._anchor(target, page_text, block, None)
@@ -657,6 +664,8 @@ class CommentBoard:
             if self._is_restricted_mentor(actor.member):
                 if t["kind"] == "suggestion":
                     raise RuleError(f"There's no comment {thread_id!r} on {data['page']}. Use list_comments to see them.")
+                if target.startswith("meetings/") and not self.brain.filter_meeting_comments_for_mentor(target, [t]):
+                    raise RuleError("There's no comment with that id.")
                 if not (action in ("reply", "edit", "delete") or (action in ("resolve", "reopen") and t.get("slug") == actor.member.slug)):
                     raise RuleError(MENTOR_NO + " A mentor replies, and resolves their own comments.")
             if action in ("edit", "delete"):
@@ -758,6 +767,7 @@ class CommentBoard:
                 new_page = page_text[:start] + final + page_text[start + len(t["old"]) :]
             else:
                 new_page = _remove(page_text, start, t["old"])
+            self.brain.check_meeting_edit_permission(actor.member, target, page_text, new_page)
             check_size(new_page)
             t["status"] = "accepted"
             t["applied"] = final
@@ -842,7 +852,7 @@ class CommentBoard:
             return sum(1 for t in self.threads(target) if t.get("status") == OPEN)
         return sum(1 for _, t in self.all_threads() if t.get("status") == OPEN)
 
-    def summary(self, page: str, t: dict[str, Any], full: bool = True) -> dict[str, Any]:
+    def summary(self, page: str, t: dict[str, Any], full: bool = True, *, member=None) -> dict[str, Any]:
         """A thread for an AI: what it says, who agrees, and what happened to it."""
 
         def cut(s: str | None, n: int = 400) -> str | None:
@@ -870,7 +880,8 @@ class CommentBoard:
             out["new_text"] = cut(t.get("new"))
             out["approvals"] = f"{len(approvals(t))} of {self.approvals_needed()} needed"
         if t.get("based_on"):
-            out["based_on"] = t["based_on"]
+            if not (self._is_restricted_mentor(member) and not self._mentor_can_read(t["based_on"])):
+                out["based_on"] = t["based_on"]
         if t.get("events"):
             out["activity"] = [
                 {
@@ -916,8 +927,13 @@ class CommentBoard:
         own = bool(mine.get("auto")) or (
             t["kind"] == "comment" and member is not None and t.get("slug") == member.slug and t.get("via") == "the website"
         )
+        base = (
+            {k: v for k, v in t.items() if k != "based_on"}
+            if (mentor and t.get("based_on") and not self._mentor_can_read(t["based_on"]))
+            else t
+        )
         return {
-            **t,
+            **base,
             "page": page,
             "status": status,
             "is_open": status == OPEN,
@@ -963,18 +979,36 @@ class CommentBoard:
         if status not in ("open", "closed", "all"):
             raise RuleError('status must be "open", "closed" or "all".')
         if (path or "").strip():
-            target = self.target(path)
+            norm = normalize_path(path)
+            self._check_mentor_page(member, norm)
+            target = self.target(norm)
             pairs = [(target, t) for t in reversed(self.threads(target))]
         else:
             pairs = self.all_threads()
         if self._is_restricted_mentor(member):  # suggested edits and internal pages are the team's decisions
-            pairs = [p for p in pairs if p[1]["kind"] == "comment" and self._mentor_can_read(p[0])]
+            by_page: dict[str, list[dict[str, Any]]] = {}
+            for p, t in pairs:
+                if t.get("kind") == "comment" and self._mentor_can_read(p):
+                    by_page.setdefault(p, []).append(t)
+            allowed_ids: dict[str, set[str]] = {}
+            filtered: list[tuple[str, dict[str, Any]]] = []
+            for p, t in pairs:
+                if t.get("kind") != "comment" or not self._mentor_can_read(p):
+                    continue
+                if p.startswith("meetings/"):
+                    if p not in allowed_ids:
+                        kept = self.brain.filter_meeting_comments_for_mentor(p, by_page.get(p, []))
+                        allowed_ids[p] = {x["id"] for x in kept}
+                    if t["id"] not in allowed_ids[p]:
+                        continue
+                filtered.append((p, t))
+            pairs = filtered
         if status == "open":
             pairs = [p for p in pairs if p[1].get("status") == OPEN]
         elif status == "closed":
             pairs = [p for p in pairs if p[1].get("status") in CLOSED]
         limit = max(1, min(int(limit), 100))
         return {
-            "comments": [self.summary(page, t, full=bool(path)) for page, t in pairs[:limit]],
+            "comments": [self.summary(page, t, full=bool(path), member=member) for page, t in pairs[:limit]],
             "total": len(pairs),
         }

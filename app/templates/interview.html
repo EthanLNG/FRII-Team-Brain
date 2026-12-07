@@ -29,7 +29,7 @@
       <p class="small"><a href="/page/{{ quote(i.transcript.path) }}">{{ icon("file", 14) }}Open it as a page, to comment or reply</a></p>
     </details>
     {% elif i.link_href %}
-    <p><a href="{{ i.link_href }}"{% if i.link_href.startswith('http') %} target="_blank" rel="noopener"{% endif %}>{{ icon("link", 14) }}{{ i.link }}</a></p>
+    <p><a href="{{ i.link_href }}"{% if i.link_href.lower().startswith(('http://', 'https://')) %} target="_blank" rel="noopener"{% endif %}>{{ icon("link", 14) }}{{ i.link }}</a></p>
     {% else %}
     <p class="muted">No transcript.{% if not member.restricted_mentor %} Paste or upload one with <a href="#edit-interview" data-open-form="edit-interview">Edit the interview</a>.{% endif %}</p>
     {% endif %}

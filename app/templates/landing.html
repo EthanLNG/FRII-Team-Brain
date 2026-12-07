@@ -18,6 +18,7 @@
     <h2 id="mentor-login-title">Mentor access</h2>
     {% if mentor_error %}<p class="error" role="alert">{{ mentor_error }}</p>{% endif %}
     <form class="mentor-login-form" method="post" action="/mentor-login" data-busy-label="Signing in...">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="text" name="code" placeholder="Enter your one-time mentor code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="One-time mentor code" required>
       <button class="btn" type="submit" data-busy-label="Signing in..."><span class="label">Enter with mentor code</span></button>
     </form>

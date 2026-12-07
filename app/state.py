@@ -22,7 +22,52 @@ COLLECTION = "brain-people"
 MENTORS_COLLECTION = "brain-mentors"
 MENTORS_KEY = "_registry"
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+_CODE_RE = re.compile(r"^MNT-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$")
 _SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,30}")
+
+
+class RateLimiter:
+    """Thread-safe in-memory per-key sliding-window rate limiter."""
+
+    def __init__(self, limit: int, window_seconds: float, *, max_keys: int = 4096) -> None:
+        self.limit = limit
+        self.window = float(window_seconds)
+        self.max_keys = max_keys
+        self._hits: dict[str, list[float]] = {}
+        self._lock = threading.Lock()
+
+    def allow(self, key: str, *, now: float | None = None) -> bool:
+        ts = time.monotonic() if now is None else now
+        cutoff = ts - self.window
+        with self._lock:
+            if len(self._hits) >= self.max_keys and key not in self._hits:
+                stale = [k for k, v in self._hits.items() if not any(t > cutoff for t in v)]
+                for k in stale:
+                    self._hits.pop(k, None)
+                if len(self._hits) >= self.max_keys:
+                    oldest = next(iter(self._hits))
+                    self._hits.pop(oldest, None)
+            bucket = [t for t in self._hits.get(key, ()) if t > cutoff]
+            if len(bucket) >= self.limit:
+                self._hits[key] = bucket
+                return False
+            bucket.append(ts)
+            self._hits[key] = bucket
+            return True
+
+
+def client_ip(request: Any) -> str:
+    """Best-effort client IP using the rightmost X-Forwarded-For entry (Cloud Run appends it)."""
+    headers = getattr(request, "headers", None)
+    xff = headers.get("x-forwarded-for", "") if headers is not None else ""
+    if xff:
+        parts = [p.strip() for p in xff.split(",") if p.strip()]
+        if parts:
+            return parts[-1]
+    client = getattr(request, "client", None)
+    if client and getattr(client, "host", None):
+        return str(client.host)
+    return "unknown"
 
 
 class PersonState(Protocol):
@@ -274,6 +319,8 @@ class MentorStore:
         clean_name = " ".join(str(name or "").split())
         if not clean_name:
             raise RuleError("Give the mentor's name.")
+        if "<" in clean_name or ">" in clean_name:
+            raise RuleError("Mentor names cannot contain '<' or '>'.")
         if len(clean_name) > 80:
             raise RuleError("Keep the mentor's name under 80 characters.")
         clean_note = " ".join(str(note or "").split())
@@ -484,7 +531,7 @@ class MentorStore:
         self, raw_code: str, *, base_team: Team
     ) -> tuple[Member, dict[str, Any]] | None:
         norm = normalize_mentor_code(raw_code)
-        if not norm:
+        if not _CODE_RE.fullmatch(norm):
             return None
         async with self._mutation_lock:
             records = await self.refresh(force=True)
@@ -530,7 +577,7 @@ class MentorStore:
         self, raw_code: str, *, base_team: Team
     ) -> tuple[Member, dict[str, Any]] | None:
         norm = normalize_mentor_code(raw_code)
-        if not norm:
+        if not _CODE_RE.fullmatch(norm):
             return None
         async with self._mutation_lock:
             records = await self.refresh(force=True)

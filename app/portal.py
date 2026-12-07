@@ -13,10 +13,11 @@ import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, quote, urlencode, urlparse
+from urllib.parse import parse_qs, quote, urlencode, urlparse, urlsplit
 
 import httpx
 from fastmcp import FastMCP
+from google.auth import exceptions as google_exceptions
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
 from markupsafe import Markup, escape
@@ -42,14 +43,15 @@ from .brain import (
 )
 from .config import Member, Settings
 from .onboarding import ONBOARDING_COMMAND
-from .rules import MENTOR_NO, ConflictError, RuleError, area, folder_owner
+from .rules import MENTOR_NO, ConflictError, RuleError, area, folder_owner, normalize_path
 from .search import title_of
+from .state import RateLimiter, client_ip
 from .tasks import STATUS_NAMES
 
 GOOGLE_AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"
 MAX_UPLOAD = 3_000_000
-MAX_WEBHOOK = 25_000_000  # GitHub's limit for a webhook payload
+MAX_WEBHOOK = 5_000_000
 STATIC = Path(__file__).with_name("static")
 STATIC_FILES = {
     "brain.css": "text/css",
@@ -72,6 +74,11 @@ SECURITY_HEADERS = {
     ),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
+    "Cache-Control": "no-store",
+}
+SENSITIVE_HEADERS = {
+    **SECURITY_HEADERS,
+    "Referrer-Policy": "no-referrer",
 }
 # Reading pages in web/ are whole HTML pages with their own scripts, maintained directly in the
 # repository. They open sandboxed, in an origin of their own, so their scripts can't act on the website
@@ -362,10 +369,23 @@ def highlight(text: str, query: str) -> Markup:
     return Markup(safe)
 
 
+def safe_back(value: str | None, fallback: str = "/") -> str:
+    """Where a form or login redirects: a relative path on this site, nothing else."""
+    if not value or any(ord(c) < 32 or ord(c) == 127 for c in value):
+        return fallback
+    if not value.startswith("/") or value.startswith("//") or "\\" in value:
+        return fallback
+    parsed = urlsplit(value)
+    if parsed.scheme or parsed.netloc:
+        return fallback
+    return value
+
+
 def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
     templates = Jinja2Templates(directory=str(Path(__file__).with_name("templates")))
     markdown = reading.new_markdown()
     callback_url = f"{settings.base_url}/portal/callback"
+    mentor_login_limiter = RateLimiter(20, 300)
     env = templates.env
 
     def current_handles() -> dict[str, str]:
@@ -642,10 +662,18 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
         secret = settings.github_webhook_secret
         if not secret:
             return PlainTextResponse("Not found", status_code=404)
-        length = request.headers.get("content-length", "0")
-        if not length.isdigit() or int(length) > MAX_WEBHOOK:
-            return PlainTextResponse("Too big", status_code=413)
-        body = await request.body()
+        raw_length = request.headers.get("content-length")
+        if raw_length is not None:
+            if not raw_length.isdigit() or int(raw_length) > MAX_WEBHOOK:
+                return PlainTextResponse("Too big", status_code=413)
+        chunks: list[bytes] = []
+        total = 0
+        async for chunk in request.stream():
+            total += len(chunk)
+            if total > MAX_WEBHOOK:
+                return PlainTextResponse("Too big", status_code=413)
+            chunks.append(chunk)
+        body = b"".join(chunks)
         signed = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
         if not hmac.compare_digest(request.headers.get("x-hub-signature-256", ""), signed):
             return PlainTextResponse("Wrong signature", status_code=401)
@@ -663,9 +691,7 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
 
     @mcp.custom_route("/login", methods=["GET"], include_in_schema=False)
     async def login(request: Request) -> Response:
-        nxt = request.query_params.get("next", "/")
-        if not nxt.startswith("/") or nxt.startswith("//"):
-            nxt = "/"
+        nxt = safe_back(request.query_params.get("next"), "/")
         if settings.dev_mode:
             return RedirectResponse(f"/dev-login?next={quote(nxt)}", status_code=303)
         verifier = secrets.token_urlsafe(64)
@@ -691,28 +717,45 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
             return await message(request, "Sign-in cancelled", "Google didn't sign you in. Try again from the home page.")
         if not pending or not secrets.compare_digest(request.query_params.get("state", ""), pending["state"]):
             return await message(request, "Sign-in expired", "That sign-in link expired. Start again from the home page.")
-        async with httpx.AsyncClient(timeout=10) as client:
-            token_response = await client.post(
-                GOOGLE_TOKEN,
-                data={
-                    "code": request.query_params.get("code", ""),
-                    "client_id": settings.google_client_id,
-                    "client_secret": settings.google_client_secret,
-                    "redirect_uri": callback_url,
-                    "grant_type": "authorization_code",
-                    "code_verifier": pending["verifier"],
-                },
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                token_response = await client.post(
+                    GOOGLE_TOKEN,
+                    data={
+                        "code": request.query_params.get("code", ""),
+                        "client_id": settings.google_client_id,
+                        "client_secret": settings.google_client_secret,
+                        "redirect_uri": callback_url,
+                        "grant_type": "authorization_code",
+                        "code_verifier": pending["verifier"],
+                    },
+                )
+            token_data = token_response.json() if token_response.status_code == 200 else {}
+        except (ValueError, httpx.HTTPError):
+            return await message(
+                request,
+                "Sign-in unavailable",
+                "Could not reach Google to confirm your sign-in. Try again.",
+                status=502,
             )
-        if token_response.status_code != 200 or "id_token" not in token_response.json():
-            return await message(request, "Sign-in failed", "Google didn't confirm the sign-in. Try again.")
-        claims = await call(
-            google_id_token.verify_oauth2_token,
-            token_response.json()["id_token"],
-            google_requests.Request(),
-            settings.google_client_id,
-        )
+        if token_response.status_code != 200 or not isinstance(token_data, dict) or "id_token" not in token_data:
+            return await message(request, "Sign-in failed", "Google didn't confirm the sign-in. Try again.", status=401)
+        try:
+            claims = await call(
+                google_id_token.verify_oauth2_token,
+                token_data["id_token"],
+                google_requests.Request(),
+                settings.google_client_id,
+            )
+        except (ValueError, httpx.HTTPError, google_exceptions.GoogleAuthError):
+            return await message(
+                request,
+                "Sign-in failed",
+                "Google sign-in token could not be verified. Try again.",
+                status=401,
+            )
         member = settings.team.by_email(claims.get("email"))
-        if not claims.get("email_verified") or member is None:
+        if claims.get("email_verified") not in (True, "true", "True") or member is None:
             return await message(
                 request,
                 "Not on the team list",
@@ -723,11 +766,25 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
         request.session.clear()
         request.session["email"] = member.email
         await call(brain.ensure_person_folder, Actor(member, "the website"))
-        return RedirectResponse(pending.get("next") or "/", status_code=303)
+        return RedirectResponse(safe_back(pending.get("next"), "/"), status_code=303)
 
     @mcp.custom_route("/mentor-login", methods=["POST"], include_in_schema=False)
     async def mentor_login(request: Request) -> Response:
+        if not mentor_login_limiter.allow(client_ip(request)):
+            return PlainTextResponse(
+                "Too many sign-in attempts. Please wait a few minutes and try again.",
+                status_code=429,
+                headers=SECURITY_HEADERS,
+            )
         form = await request.form()
+        session_csrf = str(request.session.get("csrf") or "")
+        sent_csrf = str(form.get("csrf") or "")
+        if not session_csrf or not sent_csrf or not secrets.compare_digest(sent_csrf, session_csrf):
+            return PlainTextResponse(
+                "Invalid or missing security token. Reload the sign-in page and try again.",
+                status_code=400,
+                headers=SECURITY_HEADERS,
+            )
         code = str(form.get("code", "")).strip()
         hit = await brain.mentors.claim_web_code(code, base_team=settings.team)
         if hit is None:
@@ -762,8 +819,8 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
         request.session["email"] = member.email
         request.session["dev_slug"] = member.slug
         await call(brain.ensure_person_folder, Actor(member, "the website"))
-        nxt = request.query_params.get("next", "/")
-        return RedirectResponse(nxt if nxt.startswith("/") and not nxt.startswith("//") else "/", status_code=303)
+        nxt = safe_back(request.query_params.get("next"), "/")
+        return RedirectResponse(nxt, status_code=303)
 
     @mcp.custom_route("/logout", methods=["GET"], include_in_schema=False)
     async def logout(request: Request) -> Response:
@@ -1084,6 +1141,7 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
             return await render(
                 request,
                 "mentor_connect.html",
+                headers=SENSITIVE_HEADERS,
                 member=who,
                 section="connect",
                 mentor_mcp_url=mentor_mcp_url,
@@ -1097,7 +1155,14 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
                 mcp_url=settings.mcp_url,
                 onboarding_command=ONBOARDING_COMMAND,
             )
-        return await render(request, "connect.html", member=who, section="connect", prompt=team_prompt)
+        return await render(
+            request,
+            "connect.html",
+            headers=SENSITIVE_HEADERS,
+            member=who,
+            section="connect",
+            prompt=team_prompt,
+        )
 
     def enriched_listing(folder: str) -> dict[str, Any]:
         listing = brain.list_pages(folder)
@@ -1148,6 +1213,7 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
         return await render(
             request,
             "settings.html",
+            headers=SENSITIVE_HEADERS,
             member=who,
             section="settings",
             brain_settings=brain_settings,
@@ -1375,7 +1441,11 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
         who = await signed_in(request)
         if isinstance(who, Response):
             return who
-        path = request.path_params["path"]
+        raw_path = request.path_params["path"]
+        try:
+            path = normalize_path(raw_path)
+        except RuleError as exc:
+            return await message(request, "Not found", str(exc), status=404, member=who)
         if is_reading_page(path):
             if who.restricted_mentor and not await call(brain.mentor_can_read, path):
                 return await mentor_blocked(request, who)
@@ -1535,7 +1605,11 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
         who = await signed_in(request)
         if isinstance(who, Response):
             return who
-        path = request.path_params["path"]
+        raw_path = request.path_params["path"]
+        try:
+            path = normalize_path(raw_path)
+        except RuleError:
+            return await message(request, "Not found", "Only the reading pages in web/ open here.", status=404, member=who)
         if not is_reading_page(path):
             return await message(request, "Not found", "Only the reading pages in web/ open here.", status=404, member=who)
         if who.restricted_mentor and not await call(brain.mentor_can_read, path):
@@ -2043,35 +2117,73 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
 
     env.globals["person_href"] = person_href
 
-    def safe_back(value: str, fallback: str) -> str:
-        """Where a form goes after saving: a path on this site, nothing else."""
-        return value if value.startswith("/") and not value.startswith("//") and "\\" not in value else fallback
-
     def brain_page_of(link: str) -> str | None:
         """The brain page an interview links to (its transcript or notes), if it is one."""
-        if not link or link.startswith(("http://", "https://")):
+        if not link or link.lower().startswith(("http://", "https://")):
             return None
-        return link if brain.repo.exists(link) else None
+        try:
+            norm = normalize_path(link)
+        except RuleError:
+            return None
+        return norm if brain.repo.exists(norm) else None
 
-    def interview_view(i: dict[str, Any], connections: list[dict[str, Any]], with_transcript: bool = False) -> dict[str, Any]:
+    def interview_view(
+        i: dict[str, Any],
+        connections: list[dict[str, Any]],
+        with_transcript: bool = False,
+        *,
+        member: Member | None = None,
+    ) -> dict[str, Any]:
         """An interview for its card and its page."""
+        restricted = bool(member is not None and member.restricted_mentor)
+        raw_link = str(i.get("link") or "").strip()
+        is_external = raw_link.lower().startswith(("http://", "https://"))
+        norm_page: str | None = None
+        if raw_link and not is_external:
+            try:
+                norm_page = normalize_path(raw_link)
+            except RuleError:
+                norm_page = None
+        can_access_link = True
+        if raw_link and not is_external:
+            if norm_page is None:
+                can_access_link = False
+            elif restricted and not brain.mentor_can_read(norm_page):
+                can_access_link = False
+        if is_external:
+            link_href = raw_link
+        elif norm_page and can_access_link:
+            link_href = f"/page/{quote(norm_page)}"
+        else:
+            link_href = ""
         view = {
             **i,
+            "link": raw_link if can_access_link else "",
             "team_people": [{"name": m.name, "slug": m.slug} for m in (brain.team.by_slug(s) for s in i.get("team", [])) if m],
             "interviewees": [
                 {**p, "connection": next((c for c in connections if outreach.same_person(c["name"], p["name"])), None)}
                 for p in i.get("interviewees", [])
             ],
-            "link_href": i["link"] if i.get("link", "").startswith("http") else (f"/page/{quote(i['link'])}" if i.get("link") else ""),
+            "link_href": link_href,
             "names": ", ".join(p["name"] for p in i.get("interviewees", [])),
         }
-        if with_transcript:
-            page = brain_page_of(i.get("link", ""))
-            text = brain.repo.read(page) if page else None
-            if text:
-                parts = re.split(r"^## .+$", text, maxsplit=1, flags=re.M)
-                body = (parts[1] if len(parts) > 1 else text).strip()
-                view["transcript"] = {"path": page, "title": title_of(page, text), "text": body, "words": len(body.split())}
+        if with_transcript and can_access_link:
+            page = brain_page_of(raw_link)
+            if page and (not restricted or brain.mentor_can_read(page)):
+                raw = brain.repo.read(page)
+                if raw:
+                    if restricted and page.startswith("meetings/"):
+                        text = mentor_meeting_text(raw)
+                    else:
+                        text = raw
+                    parts = re.split(r"^## .+$", text, maxsplit=1, flags=re.M)
+                    body = (parts[1] if len(parts) > 1 else text).strip()
+                    view["transcript"] = {
+                        "path": page,
+                        "title": title_of(page, text),
+                        "text": body,
+                        "words": len(body.split()),
+                    }
         return view
 
     def connection_view(c: dict[str, Any], interviews: list[dict[str, Any]]) -> dict[str, Any]:
@@ -2085,7 +2197,13 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
             "links": [{**link, "status": link.get("status", "notasked")} for link in c.get("links", [])],
         }
 
-    def person_view(name: str, connections: list[dict[str, Any]], interviews: list[dict[str, Any]]) -> dict[str, Any] | None:
+    def person_view(
+        name: str,
+        connections: list[dict[str, Any]],
+        interviews: list[dict[str, Any]],
+        *,
+        member: Member | None = None,
+    ) -> dict[str, Any] | None:
         """Everything we know about one person, from wherever they appear: as a connection, as someone a
         connection can introduce us to, and in interviews. None if they appear nowhere."""
         same = lambda other: outreach.same_person(other, name)
@@ -2109,7 +2227,7 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
             "about": about,
             "role": roles[0] if roles else "",
             "connection": connection_view(conn, interviews) if conn else None,
-            "interviews": [interview_view(i, connections) for i in interviewed],
+            "interviews": [interview_view(i, connections, member=member) for i in interviewed],
             "introducers": introducers,
             "groups": sorted({i["group"] for i in interviewed if i.get("group")}),
         }
@@ -2159,7 +2277,7 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
             cfg = brain.workspace_config()
             all_groups = tuple(cfg["interview_groups"])
             connections = brain.connections.items()
-            every = [interview_view(i, connections) for i in brain.interviews.items()]
+            every = [interview_view(i, connections, member=who) for i in brain.interviews.items()]
             shown = every
             if group:
                 shown = [i for i in shown if i.get("group") == group]
@@ -2202,7 +2320,7 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
             item = await call(brain.interviews.get, request.path_params["item_id"])
         except RuleError as exc:
             return await message(request, "Not found", str(exc), status=404, member=who)
-        view = await call(lambda: interview_view(item, brain.connections.items(), with_transcript=True))
+        view = await call(lambda: interview_view(item, brain.connections.items(), with_transcript=True, member=who))
         return await render(request, "interview.html", member=who, section="interviews", i=view, members=brain.team.members)
 
     @mcp.custom_route("/connections", methods=["GET"], include_in_schema=False)
@@ -2253,7 +2371,7 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
 
     async def render_person(request: Request, who: Member, name: str) -> Response:
         def gather():
-            return person_view(name, brain.connections.items(), brain.interviews.items())
+            return person_view(name, brain.connections.items(), brain.interviews.items(), member=who)
 
         view = await call(gather)
         if view is None:
@@ -2314,8 +2432,8 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
             except (RuleError, ConflictError) as exc:
                 return await failed(request, "Not saved", str(exc), member=who)
             if kind == "interviews":
-                return done(request, f"/interviews/{saved['id']}")
-            return done(request, safe_back(str(form.get("back", "")), f"/connections#c-{saved['id']}"))
+                return done(request, f"/interviews/{quote(saved['id'], safe='')}")
+            return done(request, safe_back(str(form.get("back", "")), f"/connections#c-{quote(saved['id'], safe='')}"))
 
         async def act(request: Request) -> Response:
             who = await signed_in(request)
@@ -2350,12 +2468,13 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
             except (RuleError, ConflictError) as exc:
                 return await failed(request, "Not saved", str(exc), member=who)
             back = str(form.get("back", "list"))
+            safe_iid = quote(iid, safe="")
             if back == "item":
-                return done(request, f"/{kind}/{iid}")
+                return done(request, f"/{kind}/{safe_iid}")
             query = re.sub(r"[\r\n]", "", str(form.get("query", "")).strip().lstrip("?"))
             if kind == "connections" and back == "list" and query:
-                return done(request, f"/connections?{query}#c-{iid}")
-            target = safe_back(back, f"/{kind}#{kind[0]}-{iid}")
+                return done(request, f"/connections?{query}#c-{safe_iid}")
+            target = safe_back(back, f"/{kind}#{kind[0]}-{safe_iid}")
             if kind == "connections" and query and target.startswith("/connections") and "?" not in target:
                 base, hash_sep, frag = target.partition("#")
                 target = f"{base}?{query}{hash_sep}{frag}"

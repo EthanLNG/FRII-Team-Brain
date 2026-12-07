@@ -15,7 +15,7 @@ from typing import Any
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-from . import memory
+from . import memory, reading
 from .comments import CommentBoard, comments_path, is_comments_file
 from .config import Member, Settings, Team
 from .notify import Bell
@@ -244,6 +244,12 @@ def meeting_meta(text: str) -> dict[str, str]:
 def is_meeting_text_visible_to_mentors(text: str) -> bool:
     """True when a meeting page's header marks it visible to mentors."""
     return (meeting_meta(text).get("Mentors") or "").strip().lower() in ("visible", "yes", "true")
+
+
+def _has_mentor_summary(text: str) -> bool:
+    """True when a meeting page contains a non-empty '## Mentor summary' section."""
+    _, sections = split_meeting_sections(text)
+    return any(heading.strip().lower() == "mentor summary" and bool(body.strip()) for heading, body in sections)
 
 
 _MEETING_META_LINE_RE = re.compile(r"^- (Date|Added by|Kind|Mentors):.*$")
@@ -615,6 +621,8 @@ class Brain:
         path = normalize_path(path)
         if not self.repo.exists(path):
             raise RuleError(f"There's no page at {path}.")
+        if path not in self.main_paper_paths():
+            raise RuleError("Only main papers can be starred.")
         for attempt in range(3):
             raw, rev = self.repo.read_with_revision(SETTINGS_FILE)
             current = self._parse_settings(raw)
@@ -654,6 +662,21 @@ class Brain:
     def is_meeting_visible_to_mentors(self, path: str) -> bool:
         text = self.repo.read(path)
         return is_meeting_text_visible_to_mentors(text) if text else False
+
+    def check_meeting_edit_permission(
+        self, member: Member, path: str, old_text: str | None, new_text: str
+    ) -> None:
+        """Prevent non-admins from changing mentor visibility or stripping a mentor summary."""
+        if not (path.startswith("meetings/") and path != "meetings/README.md") or member.admin:
+            return
+        was_visible = is_meeting_text_visible_to_mentors(old_text or "")
+        now_visible = is_meeting_text_visible_to_mentors(new_text)
+        if was_visible != now_visible:
+            raise RuleError("Only an admin can change whether a meeting is visible to mentors.")
+        if was_visible and _has_mentor_summary(old_text or "") and not _has_mentor_summary(new_text):
+            raise RuleError(
+                "Only an admin can remove a mentor summary on a meeting shared with mentors."
+            )
 
     def set_meeting_mentor_visibility(
         self, actor: Actor, path: str, visible: bool
@@ -749,13 +772,24 @@ class Brain:
         comments_only = [t for t in threads if t.get("kind") != "suggestion"]
         if not path.startswith("meetings/"):
             return comments_only
-        safe = mentor_meeting_text(self.repo.read(path) or "")
-        safe_compact = " ".join(safe.split())
+        raw = self.repo.read(path) or ""
+        if not is_meeting_text_visible_to_mentors(raw):
+            return []
+        safe = mentor_meeting_text(raw)
+        safe_keys = {b.key for b in reading.page_blocks(self.comments.markdown, safe)}
         out: list[dict[str, Any]] = []
         for t in comments_only:
-            anchor_text = t.get("passage") or t.get("quote")
-            if not anchor_text or anchor_text in safe or " ".join(anchor_text.split()) in safe_compact:
-                out.append(t)
+            anchor_text = (t.get("passage") or t.get("quote") or "").replace("\r\n", "\n").strip()
+            if not anchor_text or anchor_text not in safe:
+                continue
+            anchor = t.get("anchor")
+            if anchor and anchor not in safe_keys:
+                continue
+            if not anchor:
+                quote_text = (t.get("quote") or "").replace("\r\n", "\n").strip()
+                if quote_text and quote_text not in safe:
+                    continue
+            out.append(t)
         return out
 
     # -- reading ----------------------------------------------------------------------------
@@ -1327,6 +1361,8 @@ class Brain:
                 f"{path} already exists. Read it with fetch and pass its revision as base_revision "
                 "to replace it, or use edit_page to change one passage."
             )
+        existing = self.repo.read(path) if exists else None
+        self.check_meeting_edit_permission(actor.member, path, existing, content)
         commit = self.repo.apply(
             {path: content},
             author=actor.member,
@@ -1366,6 +1402,7 @@ class Brain:
         if count > 1:
             raise RuleError(f"old_text appears {count} times. Include more surrounding text so it matches once.")
         new_page = text.replace(old_text, new_text, 1)
+        self.check_meeting_edit_permission(actor.member, path, text, new_page)
         if area(path) == "memory":
             memory.check_agreed_edit(text, old_text, new_text)
             if not (decided_by or "").strip() or not (where or "").strip():

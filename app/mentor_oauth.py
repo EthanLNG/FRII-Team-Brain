@@ -42,12 +42,12 @@ from mcp.server.auth.settings import ClientRegistrationOptions, RevocationOption
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 from pydantic import AnyUrl
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
+from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from starlette.routing import Route, request_response
 
 from .auth import CONSENT_CSP, TEMPLATES, welcome_response
 from .config import Settings
-from .state import MentorStore
+from .state import MentorStore, RateLimiter, client_ip
 from .ui import icon
 
 NATIVE_CALLBACK_SCHEMES = frozenset(
@@ -195,10 +195,12 @@ class MentorOAuthProvider(OAuthProvider):
     REFRESH_COLLECTION = "mentor-oauth-refresh"
 
     PREFIX = "/mentor-oauth"
+    CLIENT_TTL = 30 * 24 * 3600
     TXN_TTL = 10 * 60
     CODE_TTL = 5 * 60
     TOKEN_TTL = 30 * 24 * 3600
     REFRESH_TTL = 90 * 24 * 3600
+    MAX_LOGIN_ATTEMPTS = 5
 
     def __init__(
         self,
@@ -212,11 +214,15 @@ class MentorOAuthProvider(OAuthProvider):
         brand_name: str | None = None,
     ) -> None:
         self.settings = settings
+        self._dev_mode = bool(settings.dev_mode)
         self.mentors = mentors
         self.base_team = settings.team
         self.brand_name = (brand_name or "").strip() or settings.brain_name
         self._store = store
         self._token_lock = asyncio.Lock()
+        self._login_limiter = RateLimiter(20, 300)
+        self._register_limiter = RateLimiter(30, 600)
+        self._authorize_limiter = RateLimiter(30, 600)
 
         root_url = (resource_base_url or settings.base_url).rstrip("/")
         oauth_base = (base_url or f"{root_url}{self.PREFIX}").rstrip("/")
@@ -257,6 +263,7 @@ class MentorOAuthProvider(OAuthProvider):
             client_info.client_id,
             client_info.model_dump(mode="json"),
             collection=self.CLIENTS_COLLECTION,
+            ttl=self.CLIENT_TTL,
         )
 
     # -- Authorization Flow ---------------------------------------------------------------
@@ -277,6 +284,7 @@ class MentorOAuthProvider(OAuthProvider):
             "scopes": scopes,
             "resource": params.resource,
             "created_at": time.time(),
+            "attempts": 0,
         }
         await self._store.put(
             txn_id,
@@ -356,6 +364,13 @@ class MentorOAuthProvider(OAuthProvider):
             signed_in_mentor = await self._signed_in_mentor_with_unclaimed_code(request)
             return self._render_login(txn, csrf_token, signed_in_mentor)
 
+        if not self._login_limiter.allow(client_ip(request)):
+            return PlainTextResponse(
+                "Too many sign-in attempts. Please wait a few minutes and try again.",
+                status_code=429,
+                headers=LOGIN_SECURITY_HEADERS,
+            )
+
         form = await request.form()
         txn_id = str(form.get("txn") or "").strip()
         csrf_token = str(form.get("csrf_token") or "")
@@ -406,6 +421,25 @@ class MentorOAuthProvider(OAuthProvider):
             hit = await self.mentors.consume_ai_code(code, base_team=self.base_team)
 
         if hit is None:
+            if not self._dev_mode:
+                await asyncio.sleep(0.35)
+            attempts = int(txn.get("attempts") or 0) + 1
+            if attempts >= self.MAX_LOGIN_ATTEMPTS:
+                await self._store.delete(txn_id, collection=self.TXNS_COLLECTION)
+                request.session.pop("mentor_oauth_csrf", None)
+                return PlainTextResponse(
+                    "Too many invalid mentor code attempts. Start connecting again from your AI app.",
+                    status_code=401,
+                    headers=LOGIN_SECURITY_HEADERS,
+                )
+            txn["attempts"] = attempts
+            remaining = max(1, int(self.TXN_TTL - (time.time() - float(txn.get("created_at") or time.time()))))
+            await self._store.put(
+                txn_id,
+                txn,
+                collection=self.TXNS_COLLECTION,
+                ttl=remaining,
+            )
             signed_in_mentor = await self._signed_in_mentor_with_unclaimed_code(request)
             return self._render_login(
                 txn,
@@ -417,11 +451,12 @@ class MentorOAuthProvider(OAuthProvider):
 
         member, rec = hit
         await self._store.delete(txn_id, collection=self.TXNS_COLLECTION)
-        request.session.pop("mentor_oauth_csrf", None)
+        request.session.clear()
 
         # Log the mentor's browser into the website at the same time.
         request.session["mentor_slug"] = rec["slug"]
         request.session["mentor_code_version"] = int(rec["access_version"])
+        request.session["csrf"] = secrets.token_urlsafe(24)
 
         auth_code = secrets.token_urlsafe(32)
         expires_at = time.time() + self.CODE_TTL
@@ -730,6 +765,17 @@ class MentorOAuthProvider(OAuthProvider):
             client_authenticator=client_authenticator,
         )
 
+        authz_handler = AuthorizationHandler(self)
+
+        async def _handle_authorize(request: Request) -> Response:
+            if not self._authorize_limiter.allow(client_ip(request)):
+                return PlainTextResponse(
+                    "Too many authorization requests. Please wait a few minutes and try again.",
+                    status_code=429,
+                    headers=LOGIN_SECURITY_HEADERS,
+                )
+            return await authz_handler.handle(request)
+
         routes: list[Route] = [
             Route(
                 f"/.well-known/oauth-authorization-server{issuer_path}",
@@ -753,7 +799,7 @@ class MentorOAuthProvider(OAuthProvider):
             ),
             Route(
                 f"{prefix}/authorize",
-                endpoint=_body_limited(request_response(AuthorizationHandler(self).handle)),
+                endpoint=_body_limited(request_response(_handle_authorize)),
                 methods=["GET", "POST"],
             ),
             Route(
@@ -773,11 +819,24 @@ class MentorOAuthProvider(OAuthProvider):
 
         if client_reg_opts.enabled:
             registration_handler = RegistrationHandler(self, options=client_reg_opts)
+
+            async def _handle_register(request: Request) -> Response:
+                if request.method == "POST" and not self._register_limiter.allow(client_ip(request)):
+                    return JSONResponse(
+                        {
+                            "error": "too_many_requests",
+                            "error_description": "Too many registration requests. Please wait a few minutes and try again.",
+                        },
+                        status_code=429,
+                        headers={"Cache-Control": "no-store"},
+                    )
+                return await registration_handler.handle(request)
+
             routes.append(
                 Route(
                     f"{prefix}/register",
                     endpoint=_cors(
-                        _body_limited(request_response(registration_handler.handle)),
+                        _body_limited(request_response(_handle_register)),
                         ["POST", "OPTIONS"],
                     ),
                     methods=["POST", "OPTIONS"],

@@ -20,8 +20,11 @@ A website page asks a dozen questions, and each would otherwise start a git proc
 
 from __future__ import annotations
 
+import atexit
 import logging
 import os
+import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -99,6 +102,35 @@ class GitRepo:
             os.chmod(self._key_file, stat.S_IRUSR | stat.S_IWUSR)
             ctl_parent = "/tmp" if os.path.isdir("/tmp") and os.access("/tmp", os.W_OK) else None
             self._ssh_ctl_dir = tempfile.mkdtemp(prefix="bssh-", dir=ctl_parent)
+            atexit.register(self._cleanup_ssh)
+
+    def _cleanup_ssh(self) -> None:
+        if self._key_file:
+            try:
+                os.unlink(self._key_file)
+            except OSError:
+                pass
+            self._key_file = None
+        if self._ssh_ctl_dir:
+            shutil.rmtree(self._ssh_ctl_dir, ignore_errors=True)
+            self._ssh_ctl_dir = None
+
+    def _safe_file(self, path: str) -> Path:
+        if not path or "\x00" in path:
+            raise GitError(f"Unsafe repository path: {path!r}")
+        root = self.path.resolve()
+        rel = Path(path)
+        if rel.is_absolute() or ".." in rel.parts or ".git" in rel.parts:
+            raise GitError(f"Unsafe repository path: {path!r}")
+        current = root
+        for part in rel.parts:
+            current = current / part
+            if current.is_symlink():
+                raise GitError(f"Symlink path is not allowed: {path!r}")
+        resolved = current.resolve()
+        if not resolved.is_relative_to(root):
+            raise GitError(f"Path escapes repository root: {path!r}")
+        return current
 
     # -- plumbing ---------------------------------------------------------------------------
 
@@ -112,13 +144,13 @@ class GitRepo:
         )
         if self._key_file:
             ctl = (
-                f" -o ControlMaster=auto -o ControlPath={self._ssh_ctl_dir}/%C -o ControlPersist=120"
+                f" -o ControlMaster=auto -o ControlPath={shlex.quote(f'{self._ssh_ctl_dir}/%C')} -o ControlPersist=120"
                 if self._ssh_ctl_dir
                 else ""
             )
             env["GIT_SSH_COMMAND"] = (
-                f"ssh -i {self._key_file} -o IdentitiesOnly=yes "
-                f"-o UserKnownHostsFile={KNOWN_HOSTS} -o StrictHostKeyChecking=yes{ctl}"
+                f"ssh -i {shlex.quote(self._key_file)} -o IdentitiesOnly=yes "
+                f"-o UserKnownHostsFile={shlex.quote(str(KNOWN_HOSTS))} -o StrictHostKeyChecking=yes{ctl}"
             )
         return env
 
@@ -177,7 +209,7 @@ class GitRepo:
                     shutil.rmtree(self.path)
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 self._git(
-                    "clone", "--branch", self.branch, "--single-branch", self.url, str(self.path),
+                    "clone", "--branch", self.branch, "--single-branch", "--", self.url, str(self.path),
                     cwd=self.path.parent,
                 )
                 self._git("config", "core.quotePath", "false")
@@ -262,7 +294,10 @@ class GitRepo:
             self.ensure()
 
             def text() -> str | None:
-                file = self.path / path
+                try:
+                    file = self._safe_file(path)
+                except GitError:
+                    return None
                 if not file.is_file():
                     return None
                 return file.read_text(encoding="utf-8", errors="replace")
@@ -316,9 +351,10 @@ class GitRepo:
             if since_date:
                 args.append(f"--since={since_date}")
             if since_commit:
-                known = self._git("cat-file", "-t", since_commit, check=False).strip() == "commit"
-                if known:
-                    args.append(f"{since_commit}..HEAD")
+                if re.fullmatch(r"[0-9a-fA-F]{4,40}", since_commit):
+                    known = self._git("cat-file", "-t", since_commit, check=False).strip() == "commit"
+                    if known:
+                        args.append(f"{since_commit}..HEAD")
             if path:
                 args += ["--", path]
             return self._git(*args)
@@ -379,11 +415,11 @@ class GitRepo:
                         f"{path} changed since you read it (now revision {current}). "
                         "Read it again and redo your change."
                     )
-            created = {path for path in changes if not (self.path / path).is_file()}
+            created = {path for path in changes if not self._safe_file(path).is_file()}
             self._dirty = True
             try:
                 for path, text in changes.items():
-                    file = self.path / path
+                    file = self._safe_file(path)
                     file.parent.mkdir(parents=True, exist_ok=True)
                     file.write_text(text, encoding="utf-8")
                     self._git("add", "--", path)

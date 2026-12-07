@@ -321,18 +321,20 @@ def test_website_simplified_mentor_interface_and_session_invalidation(web, ethan
 
     # Clear session and test one-time /mentor-login validation.
     web.cookies.clear()
-    bad = web.post("/mentor-login", data={"code": "MNT-WRONG-CODE-0000"}, follow_redirects=False)
+    login_csrf = csrf_of(web.get("/").text)
+    bad = web.post("/mentor-login", data={"csrf": login_csrf, "code": "MNT-WRONG-CODE-0000"}, follow_redirects=False)
     assert bad.status_code == 401 and "already been used" in bad.text
 
     # First login with the one-time code succeeds (303 to /).
-    ok = web.post("/mentor-login", data={"code": f"  {first_code.lower()}  "}, follow_redirects=False)
+    ok = web.post("/mentor-login", data={"csrf": login_csrf, "code": f"  {first_code.lower()}  "}, follow_redirects=False)
     assert ok.status_code == 303 and ok.headers["location"] == "/"
     mentor_cookie = web.cookies.get("team_brain")
     assert mentor_cookie
 
     # Second attempt with the SAME code from a fresh session fails with 401 ("already been used").
     web.cookies.clear()
-    reused = web.post("/mentor-login", data={"code": first_code}, follow_redirects=False)
+    retry_csrf = csrf_of(web.get("/").text)
+    reused = web.post("/mentor-login", data={"csrf": retry_csrf, "code": first_code}, follow_redirects=False)
     assert reused.status_code == 401 and "already been used" in reused.text
     web.cookies.clear()
     web.cookies.set("team_brain", mentor_cookie)
@@ -440,8 +442,13 @@ def test_website_simplified_mentor_interface_and_session_invalidation(web, ethan
     web.cookies.clear()
     web.cookies.set("team_brain", mentor_cookie)
     assert web.get("/papers", follow_redirects=False).status_code == 303
-    assert "Sign in with Google" in web.get("/").text
-    assert web.post("/mentor-login", data={"code": second_code}, follow_redirects=False).status_code == 401
+    landing_after_revoke = web.get("/").text
+    assert "Sign in with Google" in landing_after_revoke
+    assert web.post(
+        "/mentor-login",
+        data={"csrf": csrf_of(landing_after_revoke), "code": second_code},
+        follow_redirects=False,
+    ).status_code == 401
 
 
 def test_mentor_full_access_toggle(web, ethan, dana, settings):
@@ -469,7 +476,8 @@ def test_mentor_full_access_toggle(web, ethan, dana, settings):
     code = asyncio.run(web.app.state.mentors.record_for("ilan", base_team=settings.team, force=True))["code"]
 
     web.cookies.clear()
-    assert web.post("/mentor-login", data={"code": code}, follow_redirects=False).status_code == 303
+    login_csrf = csrf_of(web.get("/").text)
+    assert web.post("/mentor-login", data={"csrf": login_csrf, "code": code}, follow_redirects=False).status_code == 303
     mentor_cookie = web.cookies.get("team_brain")
     assert web.get("/tasks").status_code == 403
 
@@ -794,9 +802,10 @@ async def test_live_mentor_mcp_endpoint(settings, ethan):
                 assert retry_oauth.status_code == 401
                 assert "already been used" in retry_oauth.text
 
+                landing_retry = await retry_client.get("/")
                 retry_web = await retry_client.post(
                     "/mentor-login",
-                    data={"code": code},
+                    data={"csrf": csrf_of(landing_retry.text), "code": code},
                     follow_redirects=False,
                 )
                 assert retry_web.status_code == 401

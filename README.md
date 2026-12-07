@@ -47,7 +47,7 @@ Your AI agent will walk you through the entire setup interactively: creating you
 - **Google Cloud hosting**: Running a small team on Cloud Run + Firestore + Secret Manager typically costs **near zero** (often inside the free tier, usually under $1 to $2/month).
 - **Free trial credits**: Every new Google Cloud user receives **$300 in free credits**, which more than covers hosting costs.
 - **Optional hard spend cap**: Deploy [`budget-guard/`](budget-guard/main.py) alongside a Google Cloud Budget to automatically unlink billing if spend ever reaches your threshold.
-- **Free custom domains & companion hosting**: **Cloudflare** is free for DNS, custom domains, and static companion sites if you ever want a free custom domain or static site alongside your Cloud Run backend.
+- **All-in-one Cloud Run hosting (web portal GUI + MCP included)**: Deploying to Google Cloud Run launches both the full team web portal GUI and the MCP server (`/mcp` and `/mentor/mcp`) together in one service. **Cloudflare** is strictly optional if you later want free DNS or a custom domain (like `brain.yourteam.org`) in front of your Cloud Run URL, or a separate static public site.
 
 ## Local Development
 

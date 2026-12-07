@@ -26,10 +26,11 @@ from typing import TYPE_CHECKING, Any, Callable
 from urllib.parse import quote
 
 from . import memory
-from .rules import MENTOR_NO, ConflictError, RuleError, check_size
+from .rules import MENTOR_NO, ConflictError, RuleError, check_size, normalize_path
 
 if TYPE_CHECKING:
     from .brain import Actor, Brain
+    from .config import Member
 
 HEATS = ("onfire", "hot", "cold")
 HEAT_NAMES = {"onfire": "On fire", "hot": "Hot", "cold": "Cold"}
@@ -365,8 +366,20 @@ class Interviews(Records):
                 if other is not None:
                     group = other
         link = one_line(pick("link"), "link", 500)
-        if link and not (link.startswith(("https://", "http://")) or re.fullmatch(r"[\w֐-׿ .()/-]+\.(md|txt|pdf|docx)", link)):
-            raise RuleError("The link is a web address (https://…) or a page in the brain, such as meetings/2026-12-01-interview.md.")
+        if link:
+            if not link.lower().startswith(("http://", "https://")):
+                try:
+                    link = normalize_path(link)
+                except RuleError as exc:
+                    raise RuleError(
+                        "The link must be a web address (https://...) or a valid page path in the brain, "
+                        "such as interviews/2026-12-01-interview.md."
+                    ) from exc
+                if not re.fullmatch(r"[\w֐-׿ .()/-]+\.(md|txt|pdf|docx)", link):
+                    raise RuleError(
+                        "The link is a web address (https://...) or a page in the brain, "
+                        "such as interviews/2026-12-01-interview.md."
+                    )
         return {
             "date": a_day(pick("date"), required=True),
             "team": self.teammates(pick("team")),
@@ -676,8 +689,21 @@ class Connections(Records):
 
 # -- what an AI reads -------------------------------------------------------------------------
 
-def interview_summary(brain: Brain, i: dict[str, Any], full: bool = False) -> dict[str, Any]:
+def interview_summary(
+    brain: Brain, i: dict[str, Any], full: bool = False, *, member: Member | None = None
+) -> dict[str, Any]:
     """An interview for an AI."""
+    link = i.get("link") or None
+    if link and member is not None and member.restricted_mentor and not link.lower().startswith(("http://", "https://")):
+        try:
+            norm = normalize_path(link)
+        except RuleError:
+            link = None
+        else:
+            if not brain.mentor_can_read(norm):
+                link = None
+            else:
+                link = norm
     out: dict[str, Any] = {
         "id": i["id"],
         "date": i["date"],
@@ -686,7 +712,7 @@ def interview_summary(brain: Brain, i: dict[str, Any], full: bool = False) -> di
         "group": i.get("group") or None,
         "summary": i.get("summary") or "",
         "insights": i.get("insights", []),
-        "transcript": i.get("link") or None,
+        "transcript": link,
         "url": f"{brain.settings.base_url}/interviews/{i['id']}",
     }
     if not out["summary"]:
@@ -718,7 +744,7 @@ def connection_summary(brain: Brain, c: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def person_summary(brain: Brain, name: str) -> dict[str, Any] | None:
+def person_summary(brain: Brain, name: str, *, member: Member | None = None) -> dict[str, Any] | None:
     """Everything the brain knows about one person, from wherever they appear. None if nowhere."""
     connections = brain.connections.items()
     interviews = brain.interviews.items()
@@ -744,7 +770,7 @@ def person_summary(brain: Brain, name: str) -> dict[str, Any] | None:
         "why_they_matter": about["text"] if about else "",
         "connection": connection_summary(brain, conn) if conn else None,
         "can_introduce_us": introducers,
-        "interviews": [interview_summary(brain, i) for i in interviewed],
+        "interviews": [interview_summary(brain, i, member=member) for i in interviewed],
         "url": f"{brain.settings.base_url}/person/{quote(shown, safe='')}",
     }
     gaps = []

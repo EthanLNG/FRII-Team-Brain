@@ -171,7 +171,7 @@ def team_check(team: Team, *, brand_name: str = "Team Brain"):
             raise AuthorizationError(f"Sign in to {brand} first.")
         if team.by_email(token.claims.get("email")) is None:
             raise AuthorizationError("This Google account isn't on the team list. Ask the admin to add it.")
-        if token.claims.get("email_verified") is False:
+        if token.claims.get("email_verified") not in (True, "true", "True"):
             raise AuthorizationError("Verify this Google account's email address first.")
         return True
 
@@ -519,7 +519,7 @@ def _register_tools(
                     pairs = [p for p in pairs if p[1].get("status") in ("accepted", "declined", "resolved")]
                 lim = max(1, min(int(limit), 100))
                 return {
-                    "comments": [brain.comments.summary(p, t, full=bool(path)) for p, t in pairs[:lim]],
+                    "comments": [brain.comments.summary(p, t, full=bool(path), member=who.member) for p, t in pairs[:lim]],
                     "total": len(pairs),
                 }
             return brain.comments.list(path, status, limit, who.member)
@@ -672,13 +672,18 @@ def _register_tools(
         """The team's interviews, newest first: who was interviewed (full name and job title), who on the team
         was there, the summary, the insights and where the transcript is. Read a transcript with fetch."""
 
+        who = resolve_actor()
+
         def gather():
             items = brain.interviews.items()
             if group:
                 items = [i for i in items if (i.get("group") or "").lower() == group.strip().lower()]
             if person:
                 items = [i for i in items if any(outreach.same_person(p["name"], person) for p in i.get("interviewees", []))]
-            return {"interviews": [outreach.interview_summary(brain, i) for i in items], "total": len(items)}
+            return {
+                "interviews": [outreach.interview_summary(brain, i, member=who.member) for i in items],
+                "total": len(items),
+            }
 
         return await run(gather)
 
@@ -719,8 +724,10 @@ def _register_tools(
         their connection (if they are one), who can introduce us to them, and their interviews. "missing"
         says what to ask your person."""
 
+        who = resolve_actor()
+
         def gather():
-            found = outreach.person_summary(brain, name)
+            found = outreach.person_summary(brain, name, member=who.member)
             if found is None:
                 raise RuleError(f"Nobody called {name!r} is in the brain yet. add_connection or add_interview adds them.")
             return found
