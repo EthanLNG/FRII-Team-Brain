@@ -133,11 +133,11 @@ Record these values for Cloud Run deployment in Step 3:
 
 Ask the admin this exact choice before moving on:
 
-> "The project comes with a clean, architectural blue-on-white default design (with automatic light/dark mode and a subtle top-right blue network blueprint backdrop). Would you like to **keep the default design** (fastest, and saves you from spending a lot of AI tokens) or **customize the visual design** (colors, logo, theme) in your own copy of the server repo?"
+> "The project comes with a clean, architectural dark-mode default design (deep obsidian-navy with crisp electric blue accents and a subtle top-right blue network blueprint backdrop). Would you like to **keep the default design** (fastest, and saves you from spending a lot of AI tokens) or **customize the visual design** (colors, logo, theme) in your own copy of the server repo?"
 
 - **If they choose the default design**: move straight to Step 3!
 - **If they choose to customize the design**: make quick, targeted edits inside their copy of the server repo (`<team>-brain-server`):
-  - Palette, typography, and surface colors: `app/static/brain.css` (look at the `:root`, `html[data-theme="light"]`, and `html[data-theme="dark"]` custom properties at the top of the file).
+  - Palette, typography, and surface colors: `app/static/brain.css` (look at the `:root` custom properties at the top of the file).
   - Logo SVG and backdrop geometry: `app/templates/_art.html` (and `app/static/favicon.svg` for the browser tab icon).
   - Preview locally with `./scripts/dev.sh` (`http://localhost:8765/dev-login`), confirm they like it, and commit + push to their server repo.
 
@@ -147,8 +147,8 @@ If the admin asks you to customize the visual design, you MUST create something 
 
 - **No rounded pastel pill tags**: never put `border-radius: 99px` or `999px` pills on dates, counts, statuses, roles, or metadata. Use plain clean typography (such as crisp muted uppercase tracking `0.06em` for dates and counts) or sharp square-edged architectural micro-labels (`border-radius: 3px`, `1px solid` hairline border).
 - **No generic AI clipart or icon bubbles**: never add cartoon or generic vector illustrations inside heroes, cards, or empty states, never add floating dashboard/node diagrams, and never wrap icons inside colored pastel circle or squircle bubbles.
-- **No visual noise or decoration bloat**: avoid gradient-filled cards, puffy `18px+` corner radii, heavy drop shadows, neon glows, decorative heading underlines, and decorative icons repeated next to every label, date, and metadata line. Keep icons strictly functional (navigation, search, theme toggle, notifications, star, copy, add, close, arrow).
-- **Favor architectural precision**: rely on crisp `1px` structural hairline borders, sharp restrained radii (`3px-6px`), disciplined color restraint (a neutral canvas plus one well-calibrated primary accent), strong typographic hierarchy, generous whitespace, and full light + dark mode parity (`html[data-theme="light"]`, `html[data-theme="dark"]`, and `@media (prefers-color-scheme: dark)` fallback).
+- **No visual noise or decoration bloat**: avoid gradient-filled cards, puffy `18px+` corner radii, heavy drop shadows, neon glows, decorative heading underlines, and decorative icons repeated next to every label, date, and metadata line. Keep icons strictly functional (navigation, search, notifications, star, copy, add, close, arrow).
+- **Favor architectural precision**: rely on crisp `1px` structural hairline borders, sharp restrained radii (`3px-6px`), disciplined color restraint (a neutral canvas plus one well-calibrated primary accent), strong typographic hierarchy, and generous whitespace.
 
 ---
 

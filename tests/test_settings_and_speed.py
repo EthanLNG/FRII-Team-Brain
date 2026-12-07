@@ -1162,13 +1162,7 @@ async def test_main_papers_shared_upload_and_star_pinning(web, settings, ethan, 
     assert f'data-paper-path="{target}" data-starred="0"' in after_unstar
 
 
-def test_gemini_in_manual_connect_and_theme_toggle(web, settings):
-    # Static theme.js asset is served as JavaScript with 200 OK.
-    theme_js = web.get("/static/theme.js")
-    assert theme_js.status_code == 200
-    assert theme_js.headers["content-type"].startswith("text/javascript")
-    assert "tbTheme" in theme_js.text and "data-theme-toggle" in theme_js.text
-
+def test_gemini_in_manual_connect_and_dark_only_theme(web, settings):
     # Teammate /connect includes Gemini CLI inside "Or connect it by hand".
     web.get("/dev-login?as=dana")
     team_connect = web.get("/connect")
@@ -1198,20 +1192,19 @@ def test_gemini_in_manual_connect_and_theme_toggle(web, settings):
     assert "Gemini" in mentor_google_by_hand
     assert "gemini mcp add --transport http" in mentor_google_by_hand
 
-    # base.html loads /static/theme.js and places data-theme-toggle right next to the bell for both roles.
+    # Dark-only theme: color-scheme is dark and no theme toggle or theme.js is loaded.
+    assert web.get("/static/theme.js").status_code == 404
     for slug in ("dana", "ilan"):
         web.get(f"/dev-login?as={slug}")
         home = web.get("/")
         assert home.status_code == 200
-        assert '<script src="/static/theme.js?v=' in home.text
-        topbar = home.text[home.text.index('<header class="topbar">') : home.text.index("</header>")]
-        actions = topbar[topbar.index('<div class="actions">') :]
-        assert 'class="bell-wrap"' in actions and "data-theme-toggle" in actions
-        assert actions.index('class="bell-wrap"') < actions.index("data-theme-toggle")
+        assert '<meta name="color-scheme" content="dark">' in home.text
+        assert "theme.js" not in home.text
+        assert "data-theme-toggle" not in home.text
 
-    # Document pages also load /static/theme.js and render data-theme-toggle in the topbar.
+    # Dashboard shows "Papers" instead of "The plan", and /papers mentions AI agents.
     web.get("/dev-login?as=dana")
-    doc_page = web.get("/page/thesis.md")
-    assert doc_page.status_code == 200
-    assert '<script src="/static/theme.js?v=' in doc_page.text
-    assert "data-theme-toggle" in doc_page.text
+    dash = web.get("/").text
+    assert "<h2>Papers</h2>" in dash and "<h2>The plan</h2>" not in dash
+    papers_html = web.get("/papers").text
+    assert "AI agents" in papers_html

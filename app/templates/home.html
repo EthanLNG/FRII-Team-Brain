@@ -32,7 +32,7 @@
     </section>
 
     <section>
-      {{ parts.board_head("The plan", None, "/browse", "All pages") }}
+      {{ parts.board_head("Papers", None, "/papers", "All papers") }}
       <div class="books">{% for d in documents[:6] %}{{ parts.book(d, loop.index0) }}{% endfor %}</div>
     </section>
   </div>

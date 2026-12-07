@@ -54,7 +54,6 @@ STATIC = Path(__file__).with_name("static")
 STATIC_FILES = {
     "brain.css": "text/css",
     "brain.js": "text/javascript",
-    "theme.js": "text/javascript",
     "onboarding.js": "text/javascript",
     "favicon.svg": "image/svg+xml",
     # Self-hosted fonts with Hebrew, subset to Latin and Hebrew. Licences: static/FONTS-OFL.txt.

@@ -26,14 +26,6 @@ document.addEventListener("click", async (event) => {
   }
 });
 
-// Theme toggle: switches light and dark mode via theme.js.
-document.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-theme-toggle]");
-  if (!button) return;
-  event.preventDefault();
-  window.tbTheme?.toggle();
-});
-
 // Menu button on small screens.
 const menuButton = document.querySelector(".menu-button");
 const setMenu = (open) => {
@@ -3181,7 +3173,6 @@ const showTarget = (afterSave = false, opts = {}) => {
 window.addEventListener("hashchange", () => showTarget());
 
 const setUpPage = () => {
-  window.tbTheme?.sync?.();
   setUpToc();
   setUpComments();
   watchLayout();

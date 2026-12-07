@@ -1,74 +1,16 @@
-/* Team Brain: Swiss / architectural minimal blue-on-white stylesheet with crisp dark mode
-   and top-right blueprint blue network geometry.
-   Theme is controlled by html[data-theme="light" | "dark"] (set before paint by theme.js),
-   with a prefers-color-scheme fallback when JS is unavailable. */
+/* Team Brain: Swiss / architectural minimal dark-mode stylesheet
+   with crisp electric blue accents and top-right blueprint blue network geometry. */
 
 @font-face { font-family: "Brain Text"; src: url("/static/rubik.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
 @font-face { font-family: "Brain Text"; src: url("/static/rubik-italic.woff2") format("woff2"); font-weight: 400 700; font-style: italic; font-display: swap; }
 
-:root,
-html[data-theme="light"] {
-  color-scheme: light;
+:root {
+  color-scheme: dark;
   --text: "Brain Text", "Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", "Arial Hebrew", "Noto Sans Hebrew", Arial, sans-serif;
   --display: "Brain Text", "Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", "Arial Hebrew", "Noto Sans Hebrew", Arial, sans-serif;
   --hand: "Brain Text", "Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", "Arial Hebrew", "Noto Sans Hebrew", Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --desk: #ffffff;
-  --paper: #ffffff;
-  --paper-2: #f8fafc;
-  --paper-3: #f1f5f9;
-  --sidebar-bg: #f8fafc;
-  --topbar-bg: rgba(255, 255, 255, .86);
-  --ink: #0f172a;
-  --ink-2: #475569;
-  --muted: #64748b;
-  --line: #e2e8f0;
-  --line-2: #cbd5e1;
-  --rule: #f1f5f9;
-  --edge: #1e3a8a;
-  --link: #1d4ed8;
-  --mark: #dbeafe;
-  --focus: #1d4ed8;
-
-  --blue: #1d4ed8;       --blue-deep: #1e40af;  --blue-soft: #eff6ff;  --blue-border: #bfdbfe;
-  --btn-bg: #1d4ed8;     --btn-hover: #1e40af;
-  --cyan: #0369a1;       --cyan-soft: #f0f9ff;
-  --pencil: #1d4ed8;     --pencil-soft: #eff6ff;
-  --red: #b91c1c;        --red-soft: #fef2f2;
-  --green: #15803d;      --green-soft: #f0fdf4;
-  --orange: #b45309;     --orange-soft: #fffbeb;
-  --violet: #4338ca;     --violet-soft: #eef2ff;
-  --pink: #1d4ed8;       --pink-soft: #eff6ff;
-  --slate: #475569;      --slate-soft: #f1f5f9;
-  --star-color: #d97706;
-
-  --nav-active-bg: #eff6ff;
-  --nav-active-ink: #1d4ed8;
-
-  --net-blue: #2563eb;
-  --net-cyan: #38bdf8;
-  --net-op-fine: .16;
-  --net-op-primary: .28;
-  --net-op-cyan: .34;
-  --net-op-arc: .16;
-  --net-op-tick: .28;
-  --net-op-node: .36;
-
-  --shadow: none;
-  --shadow-lift: none;
-  --shadow-btn: none;
-  --shadow-dialog: 0 20px 50px rgba(15, 23, 42, .14), 0 2px 6px rgba(15, 23, 42, .06);
-
-  --r-card: 6px;
-  --r-btn: 5px;
-  --r-badge: 3px;
-  --r-dialog: 8px;
-  --sidebar: 248px;
-}
-
-html[data-theme="dark"] {
-  color-scheme: dark;
   --desk: #0a0f1a;
   --paper: #0f172a;
   --paper-2: #111c30;
@@ -114,54 +56,12 @@ html[data-theme="dark"] {
   --shadow-lift: none;
   --shadow-btn: none;
   --shadow-dialog: 0 24px 60px rgba(0, 0, 0, .55);
-}
 
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme]) {
-    color-scheme: dark;
-    --desk: #0a0f1a;
-    --paper: #0f172a;
-    --paper-2: #111c30;
-    --paper-3: #17243b;
-    --sidebar-bg: #0c1322;
-    --topbar-bg: rgba(10, 15, 26, .86);
-    --ink: #f1f5f9;
-    --ink-2: #cbd5e1;
-    --muted: #94a3b8;
-    --line: #1e293b;
-    --line-2: #334155;
-    --rule: #162033;
-    --edge: #60a5fa;
-    --link: #60a5fa;
-    --mark: rgba(59, 130, 246, .28);
-    --focus: #3b82f6;
-
-    --blue: #3b82f6;       --blue-deep: #60a5fa;  --blue-soft: rgba(59, 130, 246, .14);  --blue-border: rgba(59, 130, 246, .38);
-    --btn-bg: #2563eb;     --btn-hover: #3b82f6;
-    --cyan: #38bdf8;       --cyan-soft: rgba(56, 189, 248, .12);
-    --pencil: #3b82f6;     --pencil-soft: rgba(59, 130, 246, .14);
-    --red: #f87171;        --red-soft: rgba(239, 68, 68, .14);
-    --green: #4ade80;      --green-soft: rgba(34, 197, 94, .13);
-    --orange: #fbbf24;     --orange-soft: rgba(245, 158, 11, .14);
-    --violet: #818cf8;     --violet-soft: rgba(99, 102, 241, .16);
-    --pink: #60a5fa;       --pink-soft: rgba(59, 130, 246, .14);
-    --slate: #94a3b8;      --slate-soft: rgba(148, 163, 184, .12);
-    --star-color: #fbbf24;
-
-    --nav-active-bg: rgba(59, 130, 246, .16);
-    --nav-active-ink: #60a5fa;
-
-    --net-blue: #3b82f6;
-    --net-cyan: #38bdf8;
-    --net-op-fine: .22;
-    --net-op-primary: .36;
-    --net-op-cyan: .44;
-    --net-op-arc: .22;
-    --net-op-tick: .36;
-    --net-op-node: .45;
-
-    --shadow-dialog: 0 24px 60px rgba(0, 0, 0, .55);
-  }
+  --r-card: 6px;
+  --r-btn: 5px;
+  --r-badge: 3px;
+  --r-dialog: 8px;
+  --sidebar: 248px;
 }
 
 /* ---- Top-right architectural sci-fi blue network backdrop ------------------------------------ */
@@ -279,25 +179,6 @@ kbd.key { font: 500 .72rem var(--mono); color: var(--muted); border: 1px solid v
 .copy:hover { border-color: var(--blue); color: var(--link); background: var(--paper-2); }
 .copy.copied { color: var(--green); border-color: var(--green); background: var(--green-soft); }
 
-/* Theme toggle button */
-.theme-toggle {
-  width: 34px; height: 34px; padding: 0; justify-content: center; flex: none;
-  color: var(--ink-2);
-}
-.theme-toggle:hover { color: var(--ink); }
-.theme-toggle .theme-icon-moon { display: inline-flex; align-items: center; }
-.theme-toggle .theme-icon-sun { display: none; align-items: center; }
-html[data-theme="dark"] .theme-toggle .theme-icon-moon { display: none; }
-html[data-theme="dark"] .theme-toggle .theme-icon-sun { display: inline-flex; }
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme]) .theme-toggle .theme-icon-moon { display: none; }
-  html:not([data-theme]) .theme-toggle .theme-icon-sun { display: inline-flex; }
-}
-.landing-theme-toggle {
-  position: fixed; top: 18px; right: 20px; z-index: 30;
-  background: var(--paper);
-}
-
 /* ---- App shell ------------------------------------------------------------------------------- */
 
 .shell { position: relative; z-index: 1; display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); min-height: 100vh; }
@@ -397,17 +278,8 @@ html[data-theme="dark"] .theme-toggle .theme-icon-sun { display: inline-flex; }
 .avatar.md { width: 32px; height: 32px; }
 .avatar.lg { width: 46px; height: 46px; font-size: .98rem; }
 .avatar:not(.sm):not(.md):not(.lg) { width: 32px; height: 32px; }
-.av-0 { background: #eff6ff; color: #1d4ed8; }
-.av-1 { background: #f0f9ff; color: #0369a1; }
-.av-2 { background: #f0fdf4; color: #15803d; }
-.av-3 { background: #eef2ff; color: #4338ca; }
-.av-4 { background: #fffbeb; color: #b45309; }
-.av-5 { background: #f5f3ff; color: #6d28d9; }
-.av-6 { background: #ecfeff; color: #0e7490; }
-.av-7 { background: #f1f5f9; color: #334155; }
-html[data-theme="dark"] .avatar { background: var(--paper-3); color: var(--ink); border-color: var(--line-2); }
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme]) .avatar { background: var(--paper-3); color: var(--ink); border-color: var(--line-2); }
+.av-0, .av-1, .av-2, .av-3, .av-4, .av-5, .av-6, .av-7 {
+  background: var(--paper-3); color: var(--ink); border-color: var(--line-2);
 }
 
 /* ---- Open editorial hero header (home & mentor overview) ------------------------------------- */
@@ -1379,8 +1251,7 @@ body.reading-mode .topbar { position: static; height: 0; min-height: 0; padding:
 body.reading-mode .topbar > :not(.actions) { display: none; }
 body.reading-mode .topbar .actions { position: fixed; top: 12px; right: 16px; z-index: 60; display: flex; align-items: center; gap: 6px; }
 body.reading-mode .topbar .fullscreen-toggle { background: var(--btn-bg); color: #ffffff; }
-body.reading-mode .topbar .comments-toggle,
-body.reading-mode .topbar .theme-toggle { background: var(--paper); }
+body.reading-mode .topbar .comments-toggle { background: var(--paper); }
 body.reading-mode .content { max-width: none; padding: 26px 22px 84px; }
 body.reading-mode.read-fit .content { padding-left: 16px; padding-right: 16px; }
 body.reading-mode .reader, body.reading-mode .reader.has-toc { display: block; }

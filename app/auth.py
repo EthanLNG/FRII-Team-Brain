@@ -77,7 +77,7 @@ def theme_consent_response(response, *, preview: bool = False, brand_name: str =
     # Replace the stock meta policy as well as setting the response header.
     html = re.sub(r'<meta\s+http-equiv="Content-Security-Policy"[^>]*>', "", html, flags=re.IGNORECASE)
     html = html.replace("</head>", (
-        '<meta name="color-scheme" content="light">'
+        '<meta name="color-scheme" content="dark">'
         f'<link rel="icon" href="/static/favicon.svg?v={ASSET_VERSION}" type="image/svg+xml">'
         f'<link rel="stylesheet" href="/static/brain.css?v={ASSET_VERSION}">'
         '</head>'
