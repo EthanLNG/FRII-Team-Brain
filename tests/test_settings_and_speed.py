@@ -2,6 +2,7 @@ import asyncio
 import json
 import re
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -77,7 +78,8 @@ async def test_summary_mode_persistence_rules_briefing_and_protection(web, brain
 
     # Persisted in memory/brain-settings.json in git.
     persisted = json.loads(origin_file(origin, SETTINGS_FILE))
-    assert persisted == {"meeting_summary_mode": "dual"}
+    assert persisted["meeting_summary_mode"] == "dual"
+    assert isinstance(persisted["starred_papers"], list)
 
     # Dynamically updates brain.rules_text() and brief_me()["meeting_summary_mode"].
     live_brain = web.app.state.brain
@@ -813,8 +815,9 @@ def test_custom_brain_config_json_drives_workspace_and_permissions(web, ethan):
     web.get("/dev-login?as=dana")
     papers_page = web.get("/papers")
     assert papers_page.status_code == 200
-    cards = re.findall(r'class="paper-card [a-z]+" href="/page/([^"]+)"', papers_page.text)
-    assert cards == ["handbook.md", "roadmap.md"]
+    blocks = re.findall(r'class="paper-block[^"]*" data-paper-path="([^"]+)"', papers_page.text)
+    assert set(blocks) == {"handbook.md", "roadmap.md"}
+    assert len(blocks) == 2
     assert "Lab Handbook" in papers_page.text and "Field Roadmap" in papers_page.text
 
     interviews_page = web.get("/interviews")
@@ -950,8 +953,9 @@ def test_starter_brain_boots_and_renders_all_main_routes(tmp_path, monkeypatch):
             assert res.status_code == 200, f"{route} returned {res.status_code}"
 
         papers = client.get("/papers").text
-        cards = re.findall(r'class="paper-card [a-z]+" href="/page/([^"]+)"', papers)
-        assert cards == ["thesis.md", "strategy.md", "hypotheses.md"]
+        blocks = re.findall(r'class="paper-block[^"]*" data-paper-path="([^"]+)"', papers)
+        assert set(blocks) == {"thesis.md", "strategy.md", "hypotheses.md", "evidence-log.md"}
+        assert len(blocks) == 4
         assert 'href="/page/evidence-log.md"' in papers
         assert client.get("/page/thesis.md").status_code == 200
 
@@ -959,3 +963,255 @@ def test_starter_brain_boots_and_renders_all_main_routes(tmp_path, monkeypatch):
         for route in ("/", "/papers", "/mentor-materials", "/meetings", "/interviews", "/connections", "/connect"):
             res = client.get(route)
             assert res.status_code == 200, f"mentor {route} returned {res.status_code}"
+
+
+# -- 4. Shared Main Papers, Star Pinning, Gemini Connect & Theme Toggle ----------------------
+
+
+async def test_main_papers_shared_upload_and_star_pinning(web, settings, ethan, origin):
+    live_brain = web.app.state.brain
+
+    # Non-admin teammate uploads two new papers via POST /papers/new: inline text and .md file upload.
+    web.get("/dev-login?as=dana")
+    papers_page = web.get("/papers")
+    assert papers_page.status_code == 200 and 'id="new-paper"' in papers_page.text
+    dana_csrf = csrf_of(papers_page.text)
+
+    inline_res = web.post(
+        "/papers/new",
+        data={
+            "csrf": dana_csrf,
+            "title": "Pilot Learning Plan",
+            "content": "Sharedpaperalpha: practical lessons from our first school cohort.",
+            "note": "Initial pilot plan",
+        },
+        follow_redirects=False,
+    )
+    assert inline_res.status_code == 303
+    assert inline_res.headers["location"] == "/page/papers/pilot-learning-plan.md"
+    assert "Sharedpaperalpha" in origin_file(origin, "papers/pilot-learning-plan.md")
+
+    upload_res = web.post(
+        "/papers/new",
+        data={
+            "csrf": dana_csrf,
+            "title": "Field Study Notes",
+            "content": "",
+            "note": "Uploaded markdown paper",
+        },
+        files={
+            "file": (
+                "field-study.md",
+                b"# Field Study Notes\n\nSharedpaperbeta: observations from classroom visits.\n",
+                "text/markdown",
+            )
+        },
+        follow_redirects=False,
+    )
+    assert upload_res.status_code == 303
+    assert upload_res.headers["location"] == "/page/papers/field-study-notes.md"
+    assert "Sharedpaperbeta" in origin_file(origin, "papers/field-study-notes.md")
+
+    # Both uploaded papers appear on /papers as independent .paper-block cards.
+    after_add = web.get("/papers")
+    assert after_add.status_code == 200
+    blocks_after_add = re.findall(r'class="paper-block[^"]*" data-paper-path="([^"]+)"', after_add.text)
+    assert "papers/pilot-learning-plan.md" in blocks_after_add
+    assert "papers/field-study-notes.md" in blocks_after_add
+    assert "Pilot Learning Plan" in after_add.text and "Field Study Notes" in after_add.text
+
+    # Non-admin teammate can directly edit a shared paper in papers/ via MCP edit_page.
+    dana_settings = replace(settings, dev_user="dana")
+    async with Client(build_mcp(dana_settings, live_brain, store=None)) as client:
+        fetched = (await client.call_tool("fetch", {"id": "papers/pilot-learning-plan.md"})).data
+        edited = (
+            await client.call_tool(
+                "edit_page",
+                {
+                    "path": "papers/pilot-learning-plan.md",
+                    "old_text": "first school cohort.",
+                    "new_text": "first two school cohorts.",
+                    "note": "Include second cohort",
+                    "base_revision": fetched["metadata"]["revision"],
+                },
+            )
+        ).data
+        assert edited["saved"] == "papers/pilot-learning-plan.md"
+    assert "first two school cohorts." in origin_file(origin, "papers/pilot-learning-plan.md")
+
+    # Restricted mentor can read and comment on uploaded papers, but gets 403 on /papers/new and /papers/star.
+    web.get("/dev-login?as=ilan")
+    mentor_list = web.get("/papers")
+    assert mentor_list.status_code == 200
+    assert "papers/pilot-learning-plan.md" in mentor_list.text
+    assert "papers/field-study-notes.md" in mentor_list.text
+    assert 'action="/papers/new"' not in mentor_list.text
+    assert 'action="/papers/star"' not in mentor_list.text
+    mentor_csrf = csrf_of(mentor_list.text)
+
+    mentor_doc = web.get("/page/papers/pilot-learning-plan.md")
+    assert mentor_doc.status_code == 200
+    assert "Sharedpaperalpha" in mentor_doc.text and "first two school cohorts." in mentor_doc.text
+    assert '<a href="/papers">Main papers</a>' in mentor_doc.text
+    assert 'action="/papers/star"' not in mentor_doc.text
+    assert "Suggest a change" not in mentor_doc.text
+
+    sources_match = re.search(r'<script type="application/json" id="block-sources">([^<]+)</script>', mentor_doc.text)
+    assert sources_match is not None
+    first_block = next(iter(json.loads(sources_match.group(1)).keys()))
+    commented = web.post(
+        "/comments/new",
+        data={
+            "csrf": mentor_csrf,
+            "path": "papers/pilot-learning-plan.md",
+            "block": first_block,
+            "kind": "comment",
+            "text": "Helpful findings from both cohorts.",
+        },
+        follow_redirects=False,
+    )
+    assert commented.status_code == 303
+    replied = web.post(
+        "/reply",
+        data={
+            "csrf": mentor_csrf,
+            "path": "papers/pilot-learning-plan.md",
+            "text": "Happy to discuss cohort two next week.",
+        },
+        follow_redirects=False,
+    )
+    assert replied.status_code == 303
+    after_mentor_feedback = web.get("/page/papers/pilot-learning-plan.md")
+    assert "Helpful findings from both cohorts." in after_mentor_feedback.text
+    assert "Happy to discuss cohort two next week." in after_mentor_feedback.text
+
+    assert (
+        web.post(
+            "/papers/new",
+            data={"csrf": mentor_csrf, "title": "Not allowed", "content": "Mentor upload should fail."},
+            follow_redirects=False,
+        ).status_code
+        == 403
+    )
+    assert (
+        web.post(
+            "/papers/star",
+            data={"csrf": mentor_csrf, "path": "papers/pilot-learning-plan.md", "back": "/papers"},
+            headers={"X-Frii-Fetch": "2"},
+        ).status_code
+        == 403
+    )
+
+    # Starring a paper pins it FIRST on /papers for both teammates and mentors, persists across update_settings,
+    # and unstarring moves it back cleanly.
+    web.get("/dev-login?as=dana")
+    before_star_page = web.get("/papers")
+    dana_csrf = csrf_of(before_star_page.text)
+    order_before = re.findall(r'class="paper-block[^"]*" data-paper-path="([^"]+)"', before_star_page.text)
+    assert len(order_before) >= 4
+    target = order_before[-1]
+
+    starred = web.post(
+        "/papers/star",
+        data={"csrf": dana_csrf, "path": target, "back": "/papers"},
+        headers={"X-Frii-Fetch": "2"},
+    )
+    assert starred.status_code == 200
+    star_body = starred.json()
+    assert star_body["ok"] is True and star_body["starred"] is True and star_body["path"] == target
+    assert target in star_body["starred_papers"]
+
+    for _ in range(2):
+        reloaded = web.get("/papers").text
+        order_starred = re.findall(r'class="paper-block[^"]*" data-paper-path="([^"]+)"', reloaded)
+        assert order_starred[0] == target
+        assert f'class="paper-block is-starred" data-paper-path="{target}" data-starred="1"' in reloaded
+
+    web.get("/dev-login?as=ilan")
+    mentor_starred = web.get("/papers").text
+    mentor_order = re.findall(r'class="paper-block[^"]*" data-paper-path="([^"]+)"', mentor_starred)
+    assert mentor_order[0] == target
+    assert 'class="star-mark"' in mentor_starred
+
+    # Admin update_settings preserves starred_papers cleanly.
+    live_brain.update_settings(ethan, meeting_summary_mode="dual")
+    persisted = json.loads(origin_file(origin, SETTINGS_FILE))
+    assert persisted["meeting_summary_mode"] == "dual"
+    assert target in persisted["starred_papers"]
+
+    web.get("/dev-login?as=dana")
+    after_settings_page = web.get("/papers").text
+    order_after_settings = re.findall(r'class="paper-block[^"]*" data-paper-path="([^"]+)"', after_settings_page)
+    assert order_after_settings[0] == target
+
+    # Unstarring restores the original order.
+    dana_csrf = csrf_of(after_settings_page)
+    unstarred = web.post(
+        "/papers/star",
+        data={"csrf": dana_csrf, "path": target, "back": "/papers"},
+        headers={"X-Frii-Fetch": "2"},
+    )
+    assert unstarred.status_code == 200
+    unstar_body = unstarred.json()
+    assert unstar_body["ok"] is True and unstar_body["starred"] is False
+    assert target not in unstar_body["starred_papers"]
+
+    after_unstar = web.get("/papers").text
+    order_unstarred = re.findall(r'class="paper-block[^"]*" data-paper-path="([^"]+)"', after_unstar)
+    assert order_unstarred == order_before
+    assert f'data-paper-path="{target}" data-starred="0"' in after_unstar
+
+
+def test_gemini_in_manual_connect_and_theme_toggle(web, settings):
+    # Static theme.js asset is served as JavaScript with 200 OK.
+    theme_js = web.get("/static/theme.js")
+    assert theme_js.status_code == 200
+    assert theme_js.headers["content-type"].startswith("text/javascript")
+    assert "tbTheme" in theme_js.text and "data-theme-toggle" in theme_js.text
+
+    # Teammate /connect includes Gemini CLI inside "Or connect it by hand".
+    web.get("/dev-login?as=dana")
+    team_connect = web.get("/connect")
+    assert team_connect.status_code == 200
+    team_by_hand = team_connect.text[team_connect.text.index('id="by-hand"') :]
+    assert "Or connect it by hand" in team_by_hand
+    assert "Gemini" in team_by_hand
+    assert "gemini mcp add --transport http" in team_by_hand
+    assert "http://testserver/mcp" in team_by_hand
+
+    # Mentor /connect (with one-time mentor code) includes Gemini CLI inside "Or connect it by hand".
+    asyncio.run(web.app.state.mentors.regenerate_code("ilan", base_team=settings.team))
+    web.get("/dev-login?as=ilan")
+    mentor_connect = web.get("/connect")
+    assert mentor_connect.status_code == 200
+    mentor_by_hand = mentor_connect.text[mentor_connect.text.index('id="by-hand"') :]
+    assert "Or connect it by hand" in mentor_by_hand
+    assert "Gemini" in mentor_by_hand
+    assert "gemini mcp add --transport http" in mentor_by_hand
+    assert "http://testserver/mentor/mcp" in mentor_by_hand
+
+    # Mentor /connect Google fallback (no active one-time code) also includes Gemini CLI.
+    asyncio.run(web.app.state.mentors.revoke_code("ilan", base_team=settings.team))
+    mentor_google = web.get("/connect")
+    assert mentor_google.status_code == 200
+    mentor_google_by_hand = mentor_google.text[mentor_google.text.index('id="by-hand"') :]
+    assert "Gemini" in mentor_google_by_hand
+    assert "gemini mcp add --transport http" in mentor_google_by_hand
+
+    # base.html loads /static/theme.js and places data-theme-toggle right next to the bell for both roles.
+    for slug in ("dana", "ilan"):
+        web.get(f"/dev-login?as={slug}")
+        home = web.get("/")
+        assert home.status_code == 200
+        assert '<script src="/static/theme.js?v=' in home.text
+        topbar = home.text[home.text.index('<header class="topbar">') : home.text.index("</header>")]
+        actions = topbar[topbar.index('<div class="actions">') :]
+        assert 'class="bell-wrap"' in actions and "data-theme-toggle" in actions
+        assert actions.index('class="bell-wrap"') < actions.index("data-theme-toggle")
+
+    # Document pages also load /static/theme.js and render data-theme-toggle in the topbar.
+    web.get("/dev-login?as=dana")
+    doc_page = web.get("/page/thesis.md")
+    assert doc_page.status_code == 200
+    assert '<script src="/static/theme.js?v=' in doc_page.text
+    assert "data-theme-toggle" in doc_page.text

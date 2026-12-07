@@ -4,17 +4,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="light dark">
   <title>{% if preview %}Onboarding preview{% else %}You're ready{% endif %} · {{ brand_name|default('Team Brain') }}</title>
   <link rel="icon" href="/static/favicon.svg?v={{ asset_version }}" type="image/svg+xml">
   <link rel="stylesheet" href="/static/brain.css?v={{ asset_version }}">
+  <script src="/static/theme.js?v={{ asset_version }}"></script>
   <script src="/static/onboarding.js?v={{ asset_version }}" defer></script>
 </head>
 <body class="oauth-consent auth-complete">
   {{ art.network_bg() }}
   <main class="container" aria-label="{{ brand_name|default('Team Brain') }} onboarding">
     <p id="onboarding-instruction">Copy this to a new chat and you're done.</p>
-    <button class="btn" type="button" id="copy-onboarding" data-onboarding="{{ onboarding_command }}" data-callback="{{ callback_url }}" aria-describedby="onboarding-instruction">{{ icon("copy", 18) }}<span class="label" aria-live="polite">Copy onboarding prompt</span></button>
+    <button class="btn" type="button" id="copy-onboarding" data-onboarding="{{ onboarding_command }}" data-callback="{{ callback_url }}" aria-describedby="onboarding-instruction">{{ icon("copy", 16) }}<span class="label" aria-live="polite">Copy onboarding prompt</span></button>
   </main>
 </body>
 </html>

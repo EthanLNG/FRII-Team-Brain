@@ -1,65 +1,98 @@
 {% extends "base.html" %}
-{% import "_art.html" as art %}
 {% import "_parts.html" as parts %}
-{% block title %}The main papers · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block title %}Main papers · {{ brand_name|default('Team Brain') }}{% endblock %}
 {% block body %}
-<div class="page-head papers-head">
+<div class="page-head">
   <div>
-    <h1>The main papers</h1>
-    <p>The team's core shared documents, in reading order.</p>
+    <h1>Main papers</h1>
+    <p>Shared folder for the team's main papers. Star key papers to pin them first.</p>
   </div>
-  <span class="hand-note start-here" aria-hidden="true">Start here, then read down</span>
+  {% if not member.restricted_mentor %}
+  <div class="actions">
+    <a class="btn" href="#new-paper" data-open-form="new-paper">{{ icon("plus", 16) }}Add paper</a>
+  </div>
+  {% endif %}
 </div>
 
-<ol class="papers">
-  {% for c in cards %}
-  <li>
-    <a class="paper-card {{ c.colour }}" href="/page/{{ quote(c.path) }}">
-      <span class="pc-art">
-        <span class="pc-num" aria-hidden="true">{{ loop.index }}</span>
-        {{ art.paper_art(c.art, "pa" ~ loop.index) }}
-      </span>
-      <span class="pc-body">
-        <span class="pc-kicker">{{ c.kicker }}</span>
-        <h2 dir="auto">{{ c.title }}</h2>
-        <span class="pc-about">{{ c.about }}</span>
-        {% if c.draft or c.interactive %}
-        <span class="pc-tags">
-          {% if c.draft %}<span class="tag orange">{{ icon("edit", 14) }}Draft proposal</span>{% endif %}
-          {% if c.interactive %}<span class="tag violet">{{ icon("activity", 14) }}Interactive, with charts</span>{% endif %}
-        </span>
-        {% endif %}
-        <span class="pc-foot">
-          <span class="fact">{{ icon("clock", 16) }}{{ (c.words / 230)|round(0, 'ceil')|int }} min read</span>
-          {% if c.when %}<span class="fact"{% if c.by %} title="Changed by {{ c.by }}"{% endif %}>{{ icon("history", 16) }}Changed {{ c.when|ago }}</span>{% endif %}
-          <span class="btn">Read{{ icon("arrow-right", 18) }}</span>
-        </span>
-      </span>
-    </a>
-  </li>
-  {% else %}
-  <li class="paper">{{ parts.empty("notebook", "No papers yet", "The plan's main papers show up here once they are in the brain.") }}</li>
-  {% endfor %}
-</ol>
+{% if not member.restricted_mentor %}
+<details class="paper new-task" id="new-paper">
+  <summary class="new-task-summary">{{ icon("plus", 16) }}Add paper</summary>
+  <form method="post" action="/papers/new" class="task-form" enctype="multipart/form-data" data-busy-label="Adding paper...">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="paper-title">Title</label>
+    <input id="paper-title" type="text" name="title" class="task-title-input" dir="auto" required maxlength="200" placeholder="Clear paper title">
 
-{# Optional reading, kept apart from the main papers: smaller, unnumbered and with no arrow. #}
-{% if extras or not member.restricted_mentor %}
-<section class="dig" aria-labelledby="dig-title">
-  <h2 class="dig-title" id="dig-title">{{ icon("search", 18) }}If you want to dig deeper</h2>
-  {% for c in extras %}
-  <a class="dig-row" href="/page/{{ quote(c.path) }}">
-    <span class="dig-art {{ c.colour }}">{{ art.paper_art(c.art, "dig" ~ loop.index) }}</span>
-    <span class="grow">
-      <strong dir="auto">{{ c.title }}</strong>
-      <span class="dig-about">{{ c.about }}</span>
-      <span class="dig-meta">{{ (c.words / 230)|round(0, 'ceil')|int }} min to read in full{% if c.when %} · changed {{ c.when|ago }}{% endif %}</span>
-    </span>
-    <span class="dig-go">Open{{ icon("arrow-right", 16) }}</span>
-  </a>
+    <span class="label-like">Upload a file <span class="hint">Optional (.md or .txt). If uploaded, its text is used as the content.</span></span>
+    <label class="dropzone">
+      <input type="file" name="file" accept=".md,.txt,text/markdown,text/plain">
+      <span class="dropzone-icon" aria-hidden="true">{{ icon("upload", 18) }}</span>
+      <span><strong>Drop a .md or .txt file here, or click to choose one</strong><span class="filename small">Or write or paste markdown below.</span></span>
+    </label>
+
+    <label for="paper-content">Content <span class="hint">Markdown supported. Leave empty if uploading a file above.</span></label>
+    <textarea id="paper-content" name="content" class="lined" dir="auto" rows="10" placeholder="Write or paste markdown..."></textarea>
+
+    <label for="paper-note">Short note <span class="hint">Optional, saved in the change log</span></label>
+    <input id="paper-note" type="text" name="note" dir="auto" maxlength="200" placeholder="e.g. Initial working draft">
+
+    <p class="form-actions">
+      <button class="btn" type="submit" data-busy-label="Adding paper..."><span class="label">Add paper</span></button>
+    </p>
+  </form>
+</details>
+{% endif %}
+
+{% set items = papers_list if papers_list is defined else (cards|default([]) + extras|default([])) %}
+{% if items %}
+<div class="papers-grid">
+  {% for p in items %}
+  {% set is_starred = p.starred|default(false) %}
+  <article class="paper-block{{ ' is-starred' if is_starred }}" data-paper-path="{{ p.path }}" data-starred="{{ '1' if is_starred else '0' }}">
+    <div class="pb-head">
+      {% if not member.restricted_mentor %}
+      <form class="star-form" method="post" action="/papers/star">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="path" value="{{ p.path }}">
+        <input type="hidden" name="back" value="/papers">
+        <button type="submit" class="star-btn{{ ' on' if is_starred }}" aria-pressed="{{ 'true' if is_starred else 'false' }}" aria-label="{{ 'Unstar ' ~ p.title if is_starred else 'Star ' ~ p.title }}" title="{{ 'Unstar paper' if is_starred else 'Star paper to show first' }}">
+          <span class="star-on">{{ icon("star-filled", 15) }}</span>
+          <span class="star-off">{{ icon("star", 15) }}</span>
+        </button>
+      </form>
+      {% elif is_starred %}
+      <span class="star-mark" title="Starred by team" aria-label="Starred by team">{{ icon("star-filled", 14) }}</span>
+      {% endif %}
+      {% if p.draft %}<span class="tag">Draft</span>{% endif %}
+      {% if p.interactive %}<span class="tag blue">Interactive</span>{% endif %}
+      <span class="pb-meta">{{ (p.words / 230)|round(0, 'ceil')|int }} min read</span>
+    </div>
+    <a class="pb-link" href="/page/{{ quote(p.path) }}">
+      <h2 dir="auto">{{ p.title }}</h2>
+      {% set desc = p.about or p.summary|default('') %}
+      {% if desc %}<p class="pb-desc" dir="auto">{{ desc }}</p>{% endif %}
+      <div class="pb-foot">
+        <span class="pb-updated">{% if p.when %}Updated {{ p.when|ago }}{% if p.by %} · {{ p.by }}{% endif %}{% elif p.by %}{{ p.by }}{% endif %}</span>
+        <span class="pb-open">Open {{ icon("arrow-right", 14) }}</span>
+      </div>
+    </a>
+  </article>
   {% endfor %}
-  {% if not member.restricted_mentor %}
-  <p class="papers-more">{{ icon("folder", 18) }}<span>Research notes, drafts and meetings are in <a href="/browse">All pages</a>.</span></p>
+</div>
+{% else %}
+<div class="paper">
+  {% if member.restricted_mentor %}
+  {{ parts.empty("notebook", "No papers yet", "The team's main papers will appear here once added.") }}
+  {% else %}
+  <div class="empty">
+    <strong>No papers yet</strong>
+    <span>Add your first main paper here, or upload a markdown file for the team and connected AIs to work on together.</span>
+    <div><a class="btn small" href="#new-paper" data-open-form="new-paper">{{ icon("plus", 15) }}Add paper</a></div>
+  </div>
   {% endif %}
-</section>
+</div>
+{% endif %}
+
+{% if not member.restricted_mentor %}
+<p class="papers-more">Research notes, drafts, and meeting transcripts live in <a href="/browse">All pages</a>.</p>
 {% endif %}
 {% endblock %}

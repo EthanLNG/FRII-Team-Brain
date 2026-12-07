@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% import "_art.html" as art %}
 {% import "_parts.html" as parts %}
 {% import "_outreach.html" as ox with context %}
 {% block title %}Interviews · {{ brand_name|default('Team Brain') }}{% endblock %}
@@ -9,33 +8,26 @@
     <h1>Interviews</h1>
     <p>Everyone we've interviewed, who on the team was there, and what each conversation taught us about the plan. Every change is signed and kept in the interviews log.</p>
   </div>
-  {% if not member.restricted_mentor %}<div class="actions"><a class="btn" href="#new-interview" data-open-form="new-interview">{{ icon("plus", 18) }}Add an interview</a></div>{% endif %}
+  {% if not member.restricted_mentor %}<div class="actions"><a class="btn" href="#new-interview" data-open-form="new-interview">{{ icon("plus", 16) }}Add an interview</a></div>{% endif %}
 </div>
 
 <section class="iv-brief" aria-label="Interview guides and purpose">
   {% if interview_guides %}
   <div class="iv-guides{{ ' single' if interview_guides|length == 1 }}">
     {% for g in interview_guides %}
-    <a class="paper-card iv-hyp-card {{ g.colour }}" href="/page/{{ quote(g.path) }}">
-      <span class="pc-art">
-        {{ art.paper_art(g.art, "iv-guide-" ~ loop.index) }}
-      </span>
-      <span class="pc-body">
-        <span class="pc-kicker">{{ g.kicker }}</span>
-        <h2 dir="auto">{{ g.title }}</h2>
-        <span class="pc-about">{{ g.about }}</span>
-        <span class="pc-foot">
-          <span class="fact">{{ icon("clock", 16) }}{{ (g.words / 230)|round(0, 'ceil')|int }} min read</span>
-          {% if g.when %}<span class="fact"{% if g.by %} title="Changed by {{ g.by }}"{% endif %}>{{ icon("history", 16) }}Changed {{ g.when|ago }}</span>{% endif %}
-          <span class="btn small">Read{{ icon("arrow-right", 16) }}</span>
-        </span>
+    <a class="iv-guide-card" href="/page/{{ quote(g.path) }}">
+      <span class="iv-guide-kicker">{{ g.kicker }}</span>
+      <h2 dir="auto">{{ g.title }}</h2>
+      {% if g.about %}<p class="iv-guide-about" dir="auto">{{ g.about }}</p>{% endif %}
+      <span class="iv-guide-foot">
+        <span class="iv-guide-meta">{{ (g.words / 230)|round(0, 'ceil')|int }} min read{% if g.when %} · Updated {{ g.when|ago }}{% endif %}</span>
+        <span class="pb-open">Open {{ icon("arrow-right", 14) }}</span>
       </span>
     </a>
     {% endfor %}
   </div>
   {% endif %}
   <p class="iv-purpose">
-    {{ icon("bulb", 18) }}
     <span><strong>What these interviews are for:</strong> {{ interview_purpose|default('Hearing honest, unbiased perspectives first, building a warm network, and testing our core assumptions with real evidence.') }}</span>
   </p>
 </section>
@@ -58,11 +50,11 @@
 
 {% if not member.restricted_mentor %}
 <details class="paper new-task" id="new-interview">
-  <summary class="new-task-summary">{{ icon("plus", 18) }}Add an interview</summary>
+  <summary class="new-task-summary">{{ icon("plus", 16) }}Add an interview</summary>
   <form method="post" action="/interviews/new" class="task-form" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {{ ox.interview_fields({}, members, all_groups, today) }}
-    <p class="form-actions"><button class="btn" type="submit">{{ icon("plus", 18) }}Add the interview</button></p>
+    <p class="form-actions"><button class="btn" type="submit">Add the interview</button></p>
   </form>
 </details>
 {% endif %}

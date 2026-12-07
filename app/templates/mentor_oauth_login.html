@@ -4,30 +4,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="light dark">
   <title>Connect your AI as a mentor · {{ brand_name|default('Team Brain') }}</title>
   <link rel="icon" href="/static/favicon.svg?v={{ asset_version }}" type="image/svg+xml">
   <link rel="stylesheet" href="/static/brain.css?v={{ asset_version }}">
+  <script src="/static/theme.js?v={{ asset_version }}"></script>
 </head>
 <body class="oauth-consent">
   {{ art.network_bg() }}
   <main class="container" aria-label="Mentor AI sign-in">
     <header class="auth-header">
-      <a class="brand-sticker" href="/" target="_blank" rel="noopener noreferrer">{{ art.logo(30) }}<span>{{ brand_name|default('Team Brain') }}</span></a>
+      <a class="brand-lockup" href="/" target="_blank" rel="noopener noreferrer">{{ art.logo(22) }}<span>{{ brand_name|default('Team Brain') }}</span></a>
       <h1>Connect your AI as a mentor</h1>
       <p>The team's thinking, together with yours.</p>
-      <div class="auth-drawing" aria-hidden="true">{{ art.plane("auth-plane") }}</div>
     </header>
     <div class="auth-content">
       <div class="info-box">
         <p><strong>{{ client_name }}</strong> would like to connect to {{ brand_name|default('Team Brain') }}.</p>
       </div>
       <div class="redirect-section">
-        <span class="label">Return address for your AI app:</span>
+        <span class="label">Return address for your AI app</span>
         <span class="value">{{ redirect_uri }}</span>
       </div>
       <div class="mentor-code-box">
-        <p class="mentor-code-warn">{{ icon("lock", 18) }}<span>One-time code: once your AI connects, this mentor code is permanently used and cannot be reused.</span></p>
+        <p class="mentor-code-warn">One-time code: once your AI connects, this mentor code is permanently used and cannot be reused.</p>
       </div>
       {% if error %}
       <p class="error" role="alert">{{ error }}</p>

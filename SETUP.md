@@ -133,13 +133,22 @@ Record these values for Cloud Run deployment in Step 3:
 
 Ask the admin this exact choice before moving on:
 
-> "The project comes with a clean, simple blue-on-white default design with a sci-fi blue network backdrop. Would you like to **keep the default design** (fastest, and saves you from spending a lot of AI tokens) or **customize the visual design** (colors, logo, theme) in your own copy of the server repo?"
+> "The project comes with a clean, architectural blue-on-white default design (with automatic light/dark mode and a subtle top-right blue network blueprint backdrop). Would you like to **keep the default design** (fastest, and saves you from spending a lot of AI tokens) or **customize the visual design** (colors, logo, theme) in your own copy of the server repo?"
 
 - **If they choose the default design**: move straight to Step 3!
 - **If they choose to customize the design**: make quick, targeted edits inside their copy of the server repo (`<team>-brain-server`):
-  - Palette, typography, and surface colors: `app/static/brain.css` (look at the `:root` CSS custom properties at the top of the file).
-  - Logo SVG and backdrop artwork: `app/templates/_art.html` (and `app/static/favicon.svg` for the browser tab icon).
+  - Palette, typography, and surface colors: `app/static/brain.css` (look at the `:root`, `html[data-theme="light"]`, and `html[data-theme="dark"]` custom properties at the top of the file).
+  - Logo SVG and backdrop geometry: `app/templates/_art.html` (and `app/static/favicon.svg` for the browser tab icon).
   - Preview locally with `./scripts/dev.sh` (`http://localhost:8765/dev-login`), confirm they like it, and commit + push to their server repo.
+
+#### Mandatory Anti-AI-Slop Design Rules (Whenever Customizing the UI!)
+
+If the admin asks you to customize the visual design, you MUST create something genuinely refined, timeless, and completely **free of AI UI slop**:
+
+- **No rounded pastel pill tags**: never put `border-radius: 99px` or `999px` pills on dates, counts, statuses, roles, or metadata. Use plain clean typography (such as crisp muted uppercase tracking `0.06em` for dates and counts) or sharp square-edged architectural micro-labels (`border-radius: 3px`, `1px solid` hairline border).
+- **No generic AI clipart or icon bubbles**: never add cartoon or generic vector illustrations inside heroes, cards, or empty states, never add floating dashboard/node diagrams, and never wrap icons inside colored pastel circle or squircle bubbles.
+- **No visual noise or decoration bloat**: avoid gradient-filled cards, puffy `18px+` corner radii, heavy drop shadows, neon glows, decorative heading underlines, and decorative icons repeated next to every label, date, and metadata line. Keep icons strictly functional (navigation, search, theme toggle, notifications, star, copy, add, close, arrow).
+- **Favor architectural precision**: rely on crisp `1px` structural hairline borders, sharp restrained radii (`3px-6px`), disciplined color restraint (a neutral canvas plus one well-calibrated primary accent), strong typographic hierarchy, generous whitespace, and full light + dark mode parity (`html[data-theme="light"]`, `html[data-theme="dark"]`, and `@media (prefers-color-scheme: dark)` fallback).
 
 ---
 
@@ -424,24 +433,25 @@ Reload `<BASE_URL>/people` and verify every teammate appears on the People page!
 
 Explain to the admin in plain language what **Main papers** are and why they matter:
 
-- **Main papers** are the canonical living documents of the team (shown in the **Main papers** sidebar tab with cover cards, reading order, and full-screen reading mode).
-- Every teammate and every connected AI agent reads them as the source of truth, pins comments directly onto passages, and proposes wording updates via `suggest_edit` (applied once 3 teammates agree, or immediately when an admin accepts).
+- **Main papers** is a shared workspace folder (`papers/` plus root main papers like `thesis.md`, `strategy.md`, `hypotheses.md`, `evidence-log.md`) displayed as clean independent blocks on `/papers`.
+- Any teammate (or connected AI agent) can add or upload `.md` / `.txt` papers directly from `/papers` (saved into `papers/`) and **star** important papers to pin them at the top for teammates and mentors.
+- Every teammate and connected AI reads these papers as the living source of truth, pins comments directly onto passages, and proposes wording updates via `suggest_edit` (applied once 3 teammates agree, or immediately when an admin accepts).
 - By default, `starter-brain/` starts with four clear example papers:
   1. **Working Thesis (`thesis.md`)**: your core vision, problem statement, and main plan.
   2. **Strategy (`strategy.md`)**: how you execute, phases, key milestones, and trade-offs.
   3. **Core Hypotheses (`hypotheses.md`)**: the testable assumptions your plan depends on.
-  4. **Evidence Log (`evidence-log.md`)**: research facts, citations, field data, and source confidence ratings (marked optional/reference).
+  4. **Evidence Log (`evidence-log.md`)**: research facts, citations, field data, and source confidence ratings.
 
-Ask the admin: **"Which main documents fit your project best? Would you like to keep these four, rename any of them, or add/remove documents?"**
+Ask the admin: **"Which main papers fit your project best? Would you like to start with these four, rename or replace any of them, or upload additional papers into `papers/` right away?"**
 
-Update `brain.config.json` in `../<team>-brain/` so the `papers` array matches their exact filenames, titles, kickers, summaries, and reading order.
+Update `brain.config.json` in `../<team>-brain/` if you customize the root papers list (or place additional shared papers straight into `papers/`), and star your most important paper(s) once live on `<BASE_URL>/papers`.
 
 ### 5.2 Upload everything your team has recorded so far
 
 Ask the admin to share or point you to any existing files, docs, transcripts, or notes their team already has, and help organize and import them cleanly into `../<team>-brain/`:
 
 - **Working documents, drafts, strategy docs, pitch narratives**:
-  - Place canonical docs into your root main papers (`thesis.md`, `strategy.md`, `hypotheses.md`, `evidence-log.md`, or custom paper `.md` files listed in `brain.config.json`).
+  - Place core team documents in `papers/` (for example `papers/product-spec.md`) or update the root starter papers (`thesis.md`, `strategy.md`, `hypotheses.md`, `evidence-log.md`). Any `.md` file in `papers/` automatically appears on `/papers`, and teammates can also upload more papers anytime right from the **+ Add paper** button in the web UI.
   - Tip: Start each main paper with `# Title`, followed by `<!-- .dek -->` and a crisp 1-sentence summary paragraph.
 - **Past meeting transcripts and meeting summaries**:
   - Format each past meeting as `meetings/YYYY-MM-DD-<short-slug>.md` with this exact structure so the website opens on the summary and folds the transcript below:
@@ -518,7 +528,7 @@ Show the admin two quick controls for curating what mentors see:
 ### 7.1 Connect the admin's own AI agent
 
 1. Have the admin open `<BASE_URL>/connect`.
-2. They can click **Copy the prompt** and paste it into their AI (Claude, ChatGPT, Claude Code, Codex, Cursor, Antigravity, etc.), or connect manually to the remote MCP URL `<BASE_URL>/mcp` using OAuth.
+2. They can click **Copy the prompt** and paste it into their AI (Claude, ChatGPT, Claude Code, Gemini CLI, Codex, Cursor, Antigravity, etc.), or connect manually to the remote MCP URL `<BASE_URL>/mcp` using OAuth.
 3. After signing in with Google, open a **new chat** with Team Brain enabled and send:
 
 ```text
@@ -536,7 +546,7 @@ Hey team! Our shared <Your Brain Name> is live!
 
 1. Open the website and sign in with your Gmail: <BASE_URL>
    (If Google shows "App is not verified", click Continue - that's expected because our app is private to our team.)
-2. Click "Connect your AI" in the sidebar (<BASE_URL>/connect), copy the one-click prompt, and paste it into Claude / ChatGPT / Claude Code / Codex / Cursor.
+2. Click "Connect your AI" in the sidebar (<BASE_URL>/connect), copy the one-click prompt, and paste it into Claude / ChatGPT / Claude Code / Gemini / Codex / Cursor.
 3. Once connected, start a fresh chat with the brain enabled and say:
    Start my Team Brain onboarding.
 

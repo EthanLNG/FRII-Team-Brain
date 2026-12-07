@@ -213,16 +213,29 @@ def test_static_files_are_packed_and_kept(brain, settings):
         assert font.headers["cache-control"] == "public, max-age=2592000" and "content-encoding" not in font.headers
 
 
-def test_main_papers_open_on_a_cover(web):
+def test_main_papers_open_directly_with_star_control(web):
     web.get("/dev-login?as=dana")
     page = web.get("/page/thesis.md").text
-    assert 'class=" has-cover"' in page and '<section class="cover blue"' in page
-    cover = page[page.index('<section class="cover blue"') : page.index("</section>")]
-    assert "Main paper 1" in cover and "art-summit" in cover and "data-open-article" in cover
-    assert 'id="doc-title"' in page  # the article itself is on the page, for full screen
-    # Pages that aren't main papers open as they always did.
-    assert "has-cover" not in web.get("/page/evidence-log.md").text
-    assert "has-cover" not in web.get("/page/BRAIN.md").text
+    assert "has-cover" not in page and '<section class="cover' not in page
+    assert '<h1 id="doc-title" dir="auto">Working thesis</h1>' in page
+    assert '<div class="prose' in page and "בני חורין" in page
+    assert '<form class="star-form doc-star-form" method="post" action="/papers/star">' in page
+    assert '<input type="hidden" name="path" value="thesis.md">' in page
+    assert 'class="star-btn star-btn-labeled' in page
+
+    # Non-main pages open directly too, without a star control.
+    for other in ("/page/paradigm.md", "/page/BRAIN.md"):
+        other_page = web.get(other).text
+        assert "has-cover" not in other_page and 'action="/papers/star"' not in other_page
+
+    # Restricted mentors also open main papers directly, without a star control.
+    web.get("/dev-login?as=ilan")
+    mentor_page = web.get("/page/thesis.md")
+    assert mentor_page.status_code == 200
+    assert "has-cover" not in mentor_page.text and '<section class="cover' not in mentor_page.text
+    assert '<h1 id="doc-title" dir="auto">Working thesis</h1>' in mentor_page.text
+    assert "בני חורין" in mentor_page.text
+    assert 'action="/papers/star"' not in mentor_page.text and 'class="star-form' not in mentor_page.text
 
 
 def test_interactive_view_is_the_default(web, ethan):
@@ -251,10 +264,12 @@ def test_interactive_view_is_the_default(web, ethan):
     assert 'src="/read/web/futures.html"' in frame and FRAME_SANDBOX in frame
     assert "allow-same-origin" not in page.text
     assert 'class="has-frame has-cover"' in page.text
-    # A main paper opens on its cover: number, drawing, summary and Open article, which reads it in full screen.
+    # An interactive main paper opens on a clean architectural cover before full screen.
     cover = page.text[page.text.index('<section class="cover violet"') : page.text.index("</section>")]
-    assert "Main paper 3" in cover and "art-signpost" in cover and "Interactive, with charts" in cover
+    assert '<h1 id="cover-title" dir="auto">Three futures, one school</h1>' in cover
+    assert '<span class="tag">Draft</span>' in cover and '<span class="tag blue">Interactive</span>' in cover
     assert "data-open-article" in cover and "Open article" in cover
+    assert "art-signpost" not in cover and "Main paper 3" not in cover and "Interactive, with charts" not in cover
     # It is the page's only view: no text version. Replies and history open over it, and Full screen is the
     # website's own, which keeps the comments beside the page.
     assert "?view=text" not in page.text and 'href="/read/web/futures.html"' not in page.text
@@ -312,24 +327,23 @@ def test_papers_page(web, ethan):
     home = web.get("/").text
     assert 'class="btn" href="/papers"' in home and "Read the thesis" not in home  # the hero's button
     page = web.get("/papers")
-    assert page.status_code == 200 and "The main papers" in page.text
+    assert page.status_code == 200 and "<h1>Main papers</h1>" in page.text
     assert "script-src 'self'" in page.headers["content-security-policy"]
-    main, dig = page.text.split('class="dig"')
-    # Three default main papers, numbered, in reading order.
-    cards = re.findall(r'class="paper-card [a-z]+" href="/page/([^"]+)"', main)
-    assert cards == ["thesis.md", "strategy.md", "hypotheses.md"]
-    assert [int(n) for n in re.findall(r'class="pc-num" aria-hidden="true">(\d)<', main)] == [1, 2, 3]
-    assert "The team's core shared documents, in reading order." in main
-    hypotheses = main[main.index('class="paper-card indigo" href="/page/hypotheses.md"') :]
-    assert "Draft proposal" in hypotheses and "Core hypotheses" in hypotheses
-    assert page.text.count("Draft proposal") == 1
-    assert "1 min read" in main and "Read<svg" in main
-    assert main.count('class="art art-') == 3  # one drawing per paper
-    assert "evidence-log.md" not in main.split('class="papers"')[1]
-    # The evidence log is optional: below the papers, small, with no number and no card.
-    assert "If you want to dig deeper" in dig
-    assert 'class="dig-row" href="/page/evidence-log.md"' in dig and "Evidence log" in dig
-    assert "paper-card" not in dig and "pc-num" not in dig
+    assert 'class="papers-grid"' in page.text
+    assert 'id="new-paper"' in page.text and 'action="/papers/new"' in page.text and "Add paper" in page.text
+
+    # All four default papers appear as independent blocks with star buttons and no reading-order badges or arrows.
+    blocks = re.findall(r'<article class="paper-block[^"]*" data-paper-path="([^"]+)"', page.text)
+    assert set(blocks) == {"thesis.md", "strategy.md", "hypotheses.md", "evidence-log.md"}
+    assert len(blocks) == 4
+    assert page.text.count('action="/papers/star"') == 4
+    assert page.text.count('class="star-btn') == 4
+    assert "Working thesis" in page.text and "Strategy" in page.text
+    assert "Core hypotheses" in page.text and "Evidence log" in page.text
+    assert '<span class="tag">Draft</span>' in page.text and "min read" in page.text
+    assert "paper-card" not in page.text and "pc-num" not in page.text
+    assert "in reading order" not in page.text and 'class="dig"' not in page.text
+    assert 'class="art art-' not in page.text and "→" not in page.text
 
 
 def signed(body: bytes, secret: str = "hook-secret") -> str:

@@ -26,6 +26,14 @@ document.addEventListener("click", async (event) => {
   }
 });
 
+// Theme toggle: switches light and dark mode via theme.js.
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-theme-toggle]");
+  if (!button) return;
+  event.preventDefault();
+  window.tbTheme?.toggle();
+});
+
 // Menu button on small screens.
 const menuButton = document.querySelector(".menu-button");
 const setMenu = (open) => {
@@ -158,6 +166,8 @@ const MINI_ICONS = {
   "check-circle": '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m22 4-10 10.01-3-3"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  "star-filled": '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="currentColor"/>',
 };
 const iconSvg = (name, size = 14) =>
   `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MINI_ICONS[name] || ""}</svg>`;
@@ -2780,10 +2790,177 @@ const applyOptimistic = (form, data, submitter) => {
     };
   }
 
+  // 17. Star or unstar a main paper (/papers/star)
+  if (action === "/papers/star") {
+    const path = String(data.get("path") || "");
+    const btn = submitter || form.querySelector(".star-btn, button[type=submit], button");
+    const card = form.closest(".paper-block");
+    const grid = card?.closest(".papers-grid") || null;
+
+    const wasStarred = btn
+      ? (btn.classList.contains("on") || btn.getAttribute("aria-pressed") === "true")
+      : Boolean(card?.classList.contains("is-starred"));
+    const nowStarred = !wasStarred;
+
+    const prevBtnHtml = btn ? btn.innerHTML : "";
+    const prevBtnOn = Boolean(btn?.classList.contains("on"));
+    const prevBtnAria = btn?.getAttribute("aria-pressed") ?? null;
+    const prevBtnAriaLabel = btn?.getAttribute("aria-label") ?? null;
+    const prevBtnTitle = btn ? btn.title : "";
+    const prevCardStarred = Boolean(card?.classList.contains("is-starred"));
+    const prevCardData = card ? card.dataset.starred : undefined;
+    const prevGridOrder = grid ? [...grid.children] : null;
+    const countEl = document.querySelector("[data-starred-count]");
+    const prevCountText = countEl ? countEl.textContent : null;
+    const prevCountHidden = countEl ? countEl.hidden : false;
+
+    const updateStarButton = (starred) => {
+      if (!btn) return;
+      btn.classList.toggle("on", starred);
+      btn.setAttribute("aria-pressed", String(starred));
+      const paperTitle = (
+        card?.dataset.title
+        || card?.querySelector("h2, h3, .paper-block-title")?.textContent
+        || document.getElementById("doc-title")?.textContent
+        || ""
+      ).trim();
+      const ariaLabel = paperTitle
+        ? (starred ? `Unstar ${paperTitle}` : `Star ${paperTitle}`)
+        : (starred ? "Unstar paper" : "Star paper");
+      btn.setAttribute("aria-label", ariaLabel);
+      btn.title = starred ? "Unstar paper" : "Star paper to show first";
+      if (!btn.querySelector(".star-on")) {
+        const existingSvg = btn.querySelector("svg.icon");
+        const size = existingSvg ? (Number(existingSvg.getAttribute("width")) || 18) : 18;
+        if (existingSvg) {
+          const nextSvg = parseFragmentEl(iconSvg(starred ? "star-filled" : "star", size));
+          if (nextSvg) {
+            for (const cls of existingSvg.classList) {
+              if (cls !== "icon") nextSvg.classList.add(cls);
+            }
+            existingSvg.replaceWith(nextSvg);
+          }
+        }
+      }
+      const label = btn.querySelector(".star-label, .label");
+      if (label) {
+        const onText = btn.dataset.labelOn || "Starred";
+        const offText = btn.dataset.labelOff || "Star";
+        label.textContent = starred ? onText : offText;
+      }
+    };
+
+    const sortGrid = () => {
+      if (!grid) return;
+      const blocks = [...grid.querySelectorAll(":scope > .paper-block")];
+      if (blocks.length < 2) return;
+      blocks.forEach((el, idx) => {
+        if (el.dataset.initOrder === undefined) el.dataset.initOrder = String(idx);
+      });
+      const firstRects = calm()
+        ? null
+        : new Map(blocks.map((el) => [el, el.getBoundingClientRect()]));
+      const tsOf = (el) => {
+        if (el.dataset.ts !== undefined && el.dataset.ts !== "") {
+          const n = Number(el.dataset.ts);
+          if (Number.isFinite(n)) return n;
+        }
+        if (el.dataset.when) {
+          const parsed = Date.parse(el.dataset.when);
+          if (Number.isFinite(parsed)) return parsed / 1000;
+        }
+        return null;
+      };
+      const titleOfCard = (el) => (
+        el.dataset.title
+        || el.querySelector("h2, h3, .paper-block-title")?.textContent
+        || ""
+      ).trim().toLowerCase();
+      const pathOfCard = (el) => (el.dataset.paperPath || el.dataset.path || "").toLowerCase();
+
+      blocks.sort((a, b) => {
+        const aStar = a.classList.contains("is-starred") ? 1 : 0;
+        const bStar = b.classList.contains("is-starred") ? 1 : 0;
+        if (aStar !== bStar) return bStar - aStar;
+        const aTs = tsOf(a);
+        const bTs = tsOf(b);
+        if (aTs !== null && bTs !== null && Math.abs(bTs - aTs) > 1e-6) return bTs - aTs;
+        const orderDiff = Number(a.dataset.initOrder || 0) - Number(b.dataset.initOrder || 0);
+        if (orderDiff !== 0) return orderDiff;
+        const titleDiff = titleOfCard(a).localeCompare(titleOfCard(b));
+        if (titleDiff !== 0) return titleDiff;
+        return pathOfCard(a).localeCompare(pathOfCard(b));
+      });
+
+      for (const el of blocks) grid.appendChild(el);
+
+      if (firstRects && typeof Element.prototype.animate === "function") {
+        for (const el of blocks) {
+          const prev = firstRects.get(el);
+          if (!prev) continue;
+          const next = el.getBoundingClientRect();
+          const dx = prev.left - next.left;
+          const dy = prev.top - next.top;
+          if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+            el.animate(
+              [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],
+              { duration: 240, easing: "cubic-bezier(.22, .8, .24, 1)" },
+            );
+          }
+        }
+      }
+    };
+
+    updateStarButton(nowStarred);
+    if (card) {
+      card.classList.toggle("is-starred", nowStarred);
+      card.dataset.starred = nowStarred ? "1" : "0";
+    }
+    if (countEl) {
+      const cur = parseInt(countEl.textContent, 10) || 0;
+      const nextCount = Math.max(0, cur + (nowStarred ? 1 : -1));
+      countEl.textContent = String(nextCount);
+      if (countEl.dataset.hideWhenZero === "1") countEl.hidden = nextCount === 0;
+    }
+    sortGrid();
+
+    return {
+      targetKey: `paper-star:${path}`,
+      skipFormSaving: true,
+      skipSwap: true,
+      rollback: (errMsg) => {
+        if (btn) {
+          btn.innerHTML = prevBtnHtml;
+          btn.classList.toggle("on", prevBtnOn);
+          if (prevBtnAria !== null) btn.setAttribute("aria-pressed", prevBtnAria);
+          else btn.removeAttribute("aria-pressed");
+          if (prevBtnAriaLabel !== null) btn.setAttribute("aria-label", prevBtnAriaLabel);
+          else btn.removeAttribute("aria-label");
+          btn.title = prevBtnTitle;
+        }
+        if (card) {
+          card.classList.toggle("is-starred", prevCardStarred);
+          if (prevCardData !== undefined) card.dataset.starred = prevCardData;
+          else delete card.dataset.starred;
+        }
+        if (grid && prevGridOrder) {
+          for (const el of prevGridOrder) {
+            if (el.parentElement === grid) grid.appendChild(el);
+          }
+        }
+        if (countEl && prevCountText !== null) {
+          countEl.textContent = prevCountText;
+          countEl.hidden = prevCountHidden;
+        }
+        showToast(errMsg);
+      },
+    };
+  }
+
   return null;
 };
 
-const FETCH_ROUTE = /^\/(?:(?:comments|tasks|interviews|connections)\/(?:new|act)|reply|notifications\/seen|settings\/(?:summary-mode|meeting-visibility|mentors\/access))$/;
+const FETCH_ROUTE = /^\/(?:(?:comments|tasks|interviews|connections)\/(?:new|act)|papers\/star|reply|notifications\/seen|settings\/(?:summary-mode|meeting-visibility|mentors\/access))$/;
 
 // Auto-submit summary mode radio changes when no explicit submit button is present (or data-autosubmit is set).
 document.addEventListener("change", (event) => {
@@ -3004,6 +3181,7 @@ const showTarget = (afterSave = false, opts = {}) => {
 window.addEventListener("hashchange", () => showTarget());
 
 const setUpPage = () => {
+  window.tbTheme?.sync?.();
   setUpToc();
   setUpComments();
   watchLayout();

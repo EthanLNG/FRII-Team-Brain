@@ -1,33 +1,27 @@
 {# Pieces every page shows: the form to comment on a passage or suggest a change, the replies to the page,
    and how the page came to be. The text view (page.html) and the interactive view (reading_frame.html)
    use the same ones. #}
-{% import "_art.html" as art %}
 
-{# A main paper's cover: what its page shows first. Open article reads it in full screen, with the
-   comments beside the text; closing the article comes back here. #}
+{# A main paper's clean architectural cover: opens the article in full screen with comments beside the text. #}
 {% macro cover(doc, paper, open_comments, commentable, interactive=False) %}
 {% set words = doc.text.split()|length %}
-<section class="cover {{ paper.colour }}" aria-labelledby="cover-title">
-  <div class="cover-art">
-    {% if paper.num %}<span class="pc-num" aria-hidden="true">{{ paper.num }}</span>{% endif %}
-    {{ art.paper_art(paper.art, "cover") }}
-  </div>
+<section class="cover {{ paper.colour or 'blue' }}" aria-labelledby="cover-title">
   <div class="cover-body">
-    <span class="cover-kicker">{% if paper.num %}Main paper {{ paper.num }} · {% endif %}{{ paper.kicker }}</span>
+    <span class="cover-kicker">{{ paper.kicker or 'Main paper' }}</span>
     <h1 id="cover-title" dir="auto">{{ doc.title }}</h1>
-    <p class="cover-about">{{ paper.about }}</p>
+    {% if paper.about %}<p class="cover-about" dir="auto">{{ paper.about }}</p>{% endif %}
     {% if paper.draft or interactive %}
     <div class="pc-tags">
-      {% if paper.draft %}<span class="tag orange">{{ icon("edit", 14) }}Draft proposal</span>{% endif %}
-      {% if interactive %}<span class="tag violet">{{ icon("activity", 14) }}Interactive, with charts</span>{% endif %}
+      {% if paper.draft %}<span class="tag">Draft</span>{% endif %}
+      {% if interactive %}<span class="tag blue">Interactive</span>{% endif %}
     </div>
     {% endif %}
-    <button type="button" class="btn cover-open" data-open-article>{{ icon("book-open", 24) }}Open article</button>
+    <button type="button" class="btn cover-open" data-open-article>Open article {{ icon("arrow-right", 16) }}</button>
     <div class="cover-facts">
-      <span class="fact">{{ icon("clock", 16) }}{{ (words / 230)|round(0, 'ceil')|int }} min read</span>
-      {% if doc.metadata.last_changed_iso %}<span class="fact">{{ icon("history", 16) }}Changed {{ doc.metadata.last_changed_iso|ago }}</span>{% endif %}
-      {% if commentable %}<a class="fact link" href="/comments?page={{ quote(doc.id) }}">{{ icon("message", 16) }}{% if open_comments %}{{ open_comments }} open comment{{ "s" if open_comments != 1 }}{% else %}Comments{% endif %}</a>{% endif %}
-      <a class="fact link" href="#evolution">{{ icon("history", 16) }}History</a>
+      <span class="fact">{{ (words / 230)|round(0, 'ceil')|int }} min read</span>
+      {% if doc.metadata.last_changed_iso %}<span class="fact">Updated {{ doc.metadata.last_changed_iso|ago }}</span>{% endif %}
+      {% if commentable %}<a class="fact link" href="/comments?page={{ quote(doc.id) }}">{% if open_comments %}{{ open_comments }} open comment{{ "s" if open_comments != 1 }}{% else %}Comments{% endif %}</a>{% endif %}
+      <a class="fact link" href="#evolution">History</a>
     </div>
   </div>
 </section>
@@ -41,11 +35,11 @@
       <input type="hidden" name="block" value="">
       {% if can_suggest %}
       <div class="segmented composer-kind" role="radiogroup" aria-label="What to add">
-        <label><input type="radio" name="kind" value="comment" checked><span>{{ icon("message", 15) }}Comment</span></label>
-        <label><input type="radio" name="kind" value="suggestion"><span>{{ icon("pencil", 15) }}Suggest a change</span></label>
+        <label><input type="radio" name="kind" value="comment" checked><span>Comment</span></label>
+        <label><input type="radio" name="kind" value="suggestion"><span>Suggest a change</span></label>
       </div>
       {% else %}<input type="hidden" name="kind" value="comment">{% endif %}
-      <p class="composer-inplace" hidden>{{ icon("pencil", 15) }}<span>Edit the text above, right on the page. Delete all of it to suggest removing it.</span></p>
+      <p class="composer-inplace" hidden><span>Edit the text above, right on the page. Delete all of it to suggest removing it.</span></p>
       <p class="composer-error" hidden></p>
       <div class="composer-new" hidden>
         <label for="composer-new">How it should read <span class="hint">Edit the passage. Empty it to suggest removing it.</span></label>
@@ -54,7 +48,7 @@
       <label for="composer-text" class="composer-text-label" data-comment="Your comment" data-suggestion="Why (optional)">Your comment</label>
       <textarea id="composer-text" name="text" dir="auto" placeholder="Signed with your name. Everyone on the team sees it."></textarea>
       <p class="form-actions">
-        <button class="btn small" type="submit" data-comment="Comment" data-suggestion="Suggest it">{{ icon("send", 16) }}<span class="label">Comment</span></button>
+        <button class="btn small" type="submit" data-comment="Comment" data-suggestion="Suggest it"><span class="label">Comment</span></button>
         <button class="btn ghost small" type="button" data-cancel>Cancel</button>
       </p>
     </form>
@@ -63,11 +57,11 @@
 
 {% macro replies(doc, thread, commentable) %}
   <section class="replies" id="replies">
-    <div class="board-head"><span class="crayon pink">{{ icon("message", 20) }}</span><h2>Replies</h2><span class="tag" data-reply-total>{{ thread|length }}</span></div>
+    <div class="board-head"><h2>Replies</h2><span class="meta-count" data-reply-total>{{ thread|length }}</span></div>
     <div class="replies-list">
     {% for r in thread %}
     <article class="note-card">
-      <header>{{ avatar(r.signer.split(" (")[0]) }}<strong>{{ r.signer }}</strong><span class="when">{{ r.date|nice_date }}</span></header>
+      <header>{{ avatar(r.signer.split(" (")[0], "sm") }}<strong>{{ r.signer }}</strong><span class="when">{{ r.date|nice_date }}</span></header>
       <div class="prose" dir="auto">{{ md(r.body) }}</div>
     </article>
     {% else %}
@@ -78,8 +72,8 @@
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="path" value="{{ doc.id }}">
       <label for="text">Add a reply <span class="hint">Signed with your name and today's date</span></label>
-      <textarea id="text" name="text" class="lined" dir="auto" required placeholder="Agree, disagree or add something…"></textarea>
-      <p class="form-actions"><button class="btn" type="submit">{{ icon("send", 18) }}Reply</button></p>
+      <textarea id="text" name="text" class="lined" dir="auto" required placeholder="Agree, disagree, or add context..."></textarea>
+      <p class="form-actions"><button class="btn" type="submit">Reply</button></p>
     </form>
   </section>
 {% endmacro %}
@@ -87,7 +81,7 @@
 {% macro evolution(doc, layout, history, who_can_edit, locked) %}
 {% set words = doc.text.split()|length %}
   <section class="evolution" id="evolution">
-    <div class="board-head"><span class="crayon slate">{{ icon("history", 20) }}</span><h2>Evolution of this page</h2></div>
+    <div class="board-head"><h2>Evolution of this page</h2></div>
     <div class="evo-grid">
       <div class="paper evo-notes">
         {% if layout and layout.notes %}
@@ -95,9 +89,9 @@
         {% for n in layout.notes %}<div class="prose note-prose" dir="auto">{{ md(n) }}</div>{% endfor %}
         {% endif %}
         <div class="evo-label">Who can change it</div>
-        <p class="evo-line">{{ icon("lock" if locked else "edit", 18) }}<span>{{ who_can_edit }}</span></p>
+        <p class="evo-line"><span>{{ who_can_edit }}</span></p>
         <div class="evo-label">About it</div>
-        <p class="evo-line">{{ icon("file", 18) }}<span>{{ "{:,}".format(words) }} words{% if doc.metadata.owner %} · started by {{ doc.metadata.owner }}{% endif %}{% if doc.metadata.last_changed_iso %} · last changed {{ doc.metadata.last_changed_iso|ago }} by {{ doc.metadata.last_changed_by }}{% endif %}</span></p>
+        <p class="evo-line"><span>{{ "{:,}".format(words) }} words{% if doc.metadata.owner %} · started by {{ doc.metadata.owner }}{% endif %}{% if doc.metadata.last_changed_iso %} · last changed {{ doc.metadata.last_changed_iso|ago }} by {{ doc.metadata.last_changed_by }}{% endif %}</span></p>
       </div>
       <div class="paper evo-history">
         <div class="evo-label">Changes, newest first</div>

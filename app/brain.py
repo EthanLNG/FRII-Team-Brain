@@ -506,15 +506,31 @@ class Brain:
             "interview_guides": interview_guides,
         }
 
+    def folder_paper_paths(self) -> list[str]:
+        """Shared main papers saved inside papers/ (excluding README and hidden files)."""
+        return sorted(
+            p
+            for p in self.repo.tracked_files()
+            if p.startswith("papers/")
+            and p.endswith((".md", ".txt"))
+            and p != "papers/README.md"
+            and not any(part.startswith(".") for part in p.split("/"))
+        )
+
     def main_paper_paths(self) -> frozenset[str]:
-        """Paths of the workspace's main papers and interview guides, with root .md fallback."""
+        """Paths of the workspace's main papers, shared papers/, and interview guides, with root .md fallback."""
         cfg = self.workspace_config()
         paper_paths = [p["path"] for p in cfg["papers"]]
         guide_paths = [g["path"] for g in cfg["interview_guides"]]
-        paths: set[str] = set(paper_paths) | set(guide_paths)
-        if not any(self.repo.exists(p) for p in paper_paths):
+        folder_papers = self.folder_paper_paths()
+        paths: set[str] = set(paper_paths) | set(guide_paths) | set(folder_papers)
+        if not any(self.repo.exists(p) for p in paper_paths) and not folder_papers:
             for p in self.repo.tracked_files():
-                if "/" not in p and p.endswith(".md") and p not in ("BRAIN.md", "CLAUDE.md"):
+                if (
+                    "/" not in p
+                    and p.endswith((".md", ".txt"))
+                    and p not in ("BRAIN.md", "CLAUDE.md", "README.md", BRAIN_CONFIG_FILE)
+                ):
                     paths.add(p)
         return frozenset(paths)
 
@@ -523,7 +539,7 @@ class Brain:
         return tuple(self.workspace_config()["interview_groups"])
 
     def _parse_settings(self, raw: str | None) -> dict[str, Any]:
-        default = {"meeting_summary_mode": "single"}
+        default: dict[str, Any] = {"meeting_summary_mode": "single", "starred_papers": []}
         if not raw:
             return dict(default)
         try:
@@ -535,7 +551,21 @@ class Brain:
         mode = str(data.get("meeting_summary_mode") or "single").strip().lower()
         if mode not in SUMMARY_MODES:
             mode = "single"
-        return {**data, "meeting_summary_mode": mode}
+        raw_starred = data.get("starred_papers")
+        starred: list[str] = []
+        seen: set[str] = set()
+        if isinstance(raw_starred, list):
+            for item in raw_starred:
+                if not isinstance(item, str) or not item.strip():
+                    continue
+                try:
+                    norm = normalize_path(item)
+                except RuleError:
+                    continue
+                if norm not in seen:
+                    seen.add(norm)
+                    starred.append(norm)
+        return {**data, "meeting_summary_mode": mode, "starred_papers": starred}
 
     def get_settings(self) -> dict[str, Any]:
         return self._parse_settings(self.repo.read(SETTINGS_FILE))
@@ -572,6 +602,49 @@ class Brain:
                     expected={SETTINGS_FILE: rev or "new"},
                 )
                 return {"settings": updated, "commit": commit.short, "changed": True}
+            except ConflictError:
+                if attempt == 2:
+                    raise
+                self.repo.refresh()
+        raise AssertionError("unreachable")
+
+    def toggle_paper_star(self, actor: Actor, path: str) -> dict[str, Any]:
+        """Star or unstar a paper for the team so starred papers always show first."""
+        if actor.member.restricted_mentor:
+            raise RuleError(MENTOR_NO)
+        path = normalize_path(path)
+        if not self.repo.exists(path):
+            raise RuleError(f"There's no page at {path}.")
+        for attempt in range(3):
+            raw, rev = self.repo.read_with_revision(SETTINGS_FILE)
+            current = self._parse_settings(raw)
+            starred = list(current["starred_papers"])
+            if path in starred:
+                starred.remove(path)
+                now_starred = False
+            else:
+                starred.append(path)
+                now_starred = True
+            updated = {**current, "starred_papers": starred}
+            payload = json.dumps(updated, ensure_ascii=False, indent=2) + "\n"
+            verb = "Star" if now_starred else "Unstar"
+            try:
+                commit = self.repo.apply(
+                    {SETTINGS_FILE: payload},
+                    author=actor.member,
+                    message=self._message(
+                        f"{verb} paper: {path}",
+                        f"{'Starred' if now_starred else 'Unstarred'} {path} in main papers.",
+                        actor,
+                    ),
+                    expected={SETTINGS_FILE: rev or "new"},
+                )
+                return {
+                    "path": path,
+                    "starred": now_starred,
+                    "starred_papers": starred,
+                    "commit": commit.short,
+                }
             except ConflictError:
                 if attempt == 2:
                     raise
@@ -657,6 +730,8 @@ class Brain:
         main_papers = self.main_paper_paths()
         if norm in main_papers:
             return True
+        if norm.startswith("papers/") and norm.endswith((".md", ".txt")) and norm != "papers/README.md":
+            return True
         if norm.startswith("web/") and norm.endswith(".html"):
             stem = norm[len("web/") : -len(".html")]
             return "/" not in stem and f"{stem}.md" in main_papers
@@ -707,6 +782,13 @@ class Brain:
                 "If an admin later shares the meeting with mentors, mentors see that summary "
                 "(never the transcript).\n"
             )
+        brain += (
+            "\n## Main papers (`papers/`)\n\n"
+            "The `papers/` folder is a shared folder for the team's main papers "
+            "(alongside any root papers configured in `brain.config.json`). "
+            "Any teammate can create, upload, or edit `.md` and `.txt` papers in `papers/`, "
+            "and mentors can read and comment on them.\n"
+        )
         brain += (
             "\n## Mentor materials (`mentor-materials/`)\n\n"
             "Files saved in `mentor-materials/` are shared directly with mentors in their "
@@ -782,7 +864,7 @@ class Brain:
         if restricted:
             files = [p for p in files if self.mentor_can_read(p)]
             if folder and not files:
-                if folder in ("meetings", "interviews", "mentor-materials"):
+                if folder in ("meetings", "interviews", "mentor-materials", "papers"):
                     return {"folder": folder, "folders": [], "pages": []}
                 raise RuleError(
                     "Mentors can only browse main papers, mentor materials, shared meeting summaries, and interviews."
@@ -900,10 +982,11 @@ class Brain:
         if member.restricted_mentor:
             cfg = self.workspace_config()
             allowed_papers = self.main_paper_paths()
+            starred_order = self.get_settings().get("starred_papers", [])
             configured_order = [p["path"] for p in cfg["papers"]] + [g["path"] for g in cfg["interview_guides"]]
             seen_papers: set[str] = set()
             ordered: list[str] = []
-            for p in [*configured_order, *sorted(allowed_papers)]:
+            for p in [*starred_order, *configured_order, *sorted(allowed_papers)]:
                 if p in allowed_papers and p not in seen_papers:
                     seen_papers.add(p)
                     ordered.append(p)
@@ -1019,14 +1102,18 @@ class Brain:
         }
 
     def documents(self) -> list[dict[str, Any]]:
-        """The plan's own documents: the markdown pages at the top level."""
+        """The team's shared papers: top-level markdown pages and papers/ documents."""
         changes = self.last_changes()
-        paths = [
+        starred = set(self.get_settings().get("starred_papers", []))
+        top_level = [
             p for p in self.repo.tracked_files()
-            if "/" not in p and p.endswith(".md") and p not in ("BRAIN.md", "CLAUDE.md")
+            if "/" not in p and p.endswith(".md") and p not in ("BRAIN.md", "CLAUDE.md", "README.md")
         ]
+        paths = list(dict.fromkeys([*self.folder_paper_paths(), *top_level]))
         cards = [self.page_card(p, changes) for p in paths]
-        return sorted(cards, key=lambda d: d["when"] or "", reverse=True)
+        cards.sort(key=lambda d: d["when"] or "", reverse=True)
+        cards.sort(key=lambda d: d["path"] in starred, reverse=True)
+        return cards
 
     def mentor_materials(self) -> list[dict[str, Any]]:
         """Briefs, notes, and files shared specifically with mentors, newest first."""
@@ -1454,6 +1541,45 @@ class Brain:
                 "Never guess who said what: give a task to someone only when the meeting names them."
             ),
         )
+
+    def add_paper(
+        self,
+        actor: Actor,
+        title: str,
+        content: str,
+        note: str = "",
+    ) -> dict[str, Any]:
+        """Save a new shared paper into papers/."""
+        if actor.member.restricted_mentor:
+            raise RuleError(MENTOR_NO)
+        title = one_line(title)
+        if not title:
+            raise RuleError("Give the paper a short title.")
+        body = (content or "").replace("\r\n", "\n").strip()
+        if not body:
+            raise RuleError("Write or upload the paper content first.")
+        slug = slugify(title, fallback="paper")
+        if slug == "readme":
+            slug = "readme-paper"
+        base = f"papers/{slug}"
+        path, n = f"{base}.md", 2
+        while self.repo.exists(path):
+            path, n = f"{base}-{n}.md", n + 1
+        text = body if body.startswith("# ") else f"# {title}\n\n{body}"
+        if not text.endswith("\n"):
+            text += "\n"
+        check_size(text)
+        commit = self.repo.apply(
+            {path: text},
+            author=actor.member,
+            message=self._message(
+                f"Add paper: {title}",
+                (note or "").strip() or f"Added main paper: {title}.",
+                actor,
+            ),
+            expected={path: "new"},
+        )
+        return self._saved(path, commit)
 
     def add_mentor_material(
         self,

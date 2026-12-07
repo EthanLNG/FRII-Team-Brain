@@ -54,6 +54,7 @@ STATIC = Path(__file__).with_name("static")
 STATIC_FILES = {
     "brain.css": "text/css",
     "brain.js": "text/javascript",
+    "theme.js": "text/javascript",
     "onboarding.js": "text/javascript",
     "favicon.svg": "image/svg+xml",
     # Self-hosted fonts with Hebrew, subset to Latin and Hebrew. Licences: static/FONTS-OFL.txt.
@@ -112,6 +113,18 @@ _FALLBACK_ARTS = ("summit", "kite", "lightbulb", "clipboard")
 
 def slug_for_brand(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-") or "team-brain"
+
+
+def _iso_timestamp(iso: str | None) -> float:
+    if not iso:
+        return 0.0
+    try:
+        dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.timestamp()
+    except ValueError:
+        return 0.0
 
 
 def is_reading_page(path: str) -> bool:
@@ -390,15 +403,38 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
     task_sheet_tpl = env.from_string(_TASK_SHEET_FRAGMENT)
 
     def paper_catalog() -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
-        """Configured papers that exist in the repo, or top-level .md docs if none exist yet."""
+        """All shared main papers: configured papers plus papers/*.md/.txt, with root .md fallback."""
         cfg = brain.workspace_config()
         configured = cfg["papers"]
-        existing = [dict(p) for p in configured if brain.repo.exists(p["path"])]
+        existing: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for p in configured:
+            if brain.repo.exists(p["path"]) and p["path"] not in seen:
+                seen.add(p["path"])
+                existing.append(dict(p))
+        for path in brain.folder_paper_paths():
+            if path not in seen:
+                seen.add(path)
+                stem = Path(path).stem.replace("-", " ").replace("_", " ").strip().title() or path
+                idx = len(existing)
+                existing.append(
+                    {
+                        "path": path,
+                        "nav": stem,
+                        "icon": "book",
+                        "kicker": "Shared paper",
+                        "about": "",
+                        "colour": _FALLBACK_COLOURS[idx % len(_FALLBACK_COLOURS)],
+                        "art": _FALLBACK_ARTS[idx % len(_FALLBACK_ARTS)],
+                        "draft": False,
+                        "optional": False,
+                    }
+                )
         if not existing:
             fallback_paths = sorted(
                 p
                 for p in brain.repo.tracked_files()
-                if "/" not in p and p.endswith(".md") and p not in ("BRAIN.md", "CLAUDE.md")
+                if "/" not in p and p.endswith(".md") and p not in ("BRAIN.md", "CLAUDE.md", "README.md")
             )
             for idx, path in enumerate(fallback_paths):
                 stem = Path(path).stem.replace("-", " ").replace("_", " ").strip().title() or path
@@ -770,12 +806,33 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
     def gather_papers() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         changes = brain.last_changes()
         catalog, _ = paper_catalog()
-        cards = []
-        for paper in catalog:
-            card = brain.page_card(paper["path"], changes)
-            about = paper.get("about") or card["summary"]
-            cards.append({**card, **paper, "about": about, "interactive": bool(reading_twin(paper["path"]))})
-        return [c for c in cards if not c.get("optional")], [c for c in cards if c.get("optional")]
+        starred = set(brain.get_settings().get("starred_papers", []))
+        all_papers: list[dict[str, Any]] = []
+        for spec in catalog:
+            path = spec["path"]
+            card = brain.page_card(path, changes)
+            about = spec.get("about") or card["summary"]
+            all_papers.append(
+                {
+                    **card,
+                    **spec,
+                    "path": path,
+                    "title": card["title"],
+                    "summary": card["summary"],
+                    "about": about,
+                    "words": card["words"],
+                    "when": card["when"],
+                    "ts": _iso_timestamp(card["when"]),
+                    "by": card["by"],
+                    "starred": path in starred,
+                    "interactive": bool(reading_twin(path)),
+                    "draft": bool(spec.get("draft", False)),
+                    "kicker": spec.get("kicker", ""),
+                    "in_folder": path.startswith("papers/"),
+                }
+            )
+        all_papers.sort(key=lambda p: (not p["starred"], -p["ts"], p["title"].lower(), p["path"].lower()))
+        return all_papers, []
 
     @mcp.custom_route("/", methods=["GET"], include_in_schema=False)
     async def home(request: Request) -> Response:
@@ -850,18 +907,96 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
 
     @mcp.custom_route("/papers", methods=["GET"], include_in_schema=False)
     async def papers(request: Request) -> Response:
-        """The main papers as big cards, in the order we suggest reading them, then the optional ones."""
+        """Shared folder for the team's main papers, with starred papers pinned first."""
         who = await signed_in(request)
         if isinstance(who, Response):
             return who
-        cards, extras = await call(gather_papers)
+        all_papers, extras = await call(gather_papers)
+        starred_count = sum(1 for p in all_papers if p["starred"])
         return await render(
             request,
             "papers.html",
             member=who,
             section="papers",
-            cards=cards,
+            papers_list=all_papers,
+            starred_count=starred_count,
+            cards=all_papers,
             extras=extras,
+        )
+
+    @mcp.custom_route("/papers/new", methods=["POST"], include_in_schema=False)
+    async def new_paper(request: Request) -> Response:
+        who = await signed_in(request)
+        if isinstance(who, Response):
+            return who
+        if who.restricted_mentor:
+            return await failed(
+                request,
+                "Team only",
+                "This section is only for team members.",
+                status=403,
+                member=who,
+            )
+        form = await form_with_csrf(request)
+        if form is None:
+            return await failed(request, "Form expired", "Reload the page and try again.", member=who)
+        title = str(form.get("title", "")).strip()
+        text = str(form.get("content", ""))
+        note = str(form.get("note", ""))
+        upload = form.get("file")
+        if upload is not None and getattr(upload, "filename", ""):
+            fname = upload.filename.strip()
+            if not fname.lower().endswith((".md", ".txt")):
+                return await failed(
+                    request,
+                    "Unsupported file",
+                    "Only .md and .txt files can be uploaded to Main papers.",
+                    member=who,
+                )
+            raw_bytes = (await upload.read())[:MAX_UPLOAD]
+            if raw_bytes.strip():
+                text = raw_bytes.decode("utf-8", errors="replace")
+                if not title:
+                    first_h1 = next(
+                        (ln[2:].strip() for ln in text.splitlines() if ln.startswith("# ") and ln[2:].strip()),
+                        "",
+                    )
+                    title = first_h1 or Path(fname).stem.replace("-", " ").replace("_", " ").strip().title()
+        try:
+            saved = await call(brain.add_paper, Actor(who, "the website"), title, text, note)
+        except (RuleError, ConflictError) as exc:
+            return await failed(request, "Paper not saved", str(exc), member=who)
+        return done(request, f"/page/{quote(saved['saved'])}")
+
+    @mcp.custom_route("/papers/star", methods=["POST"], include_in_schema=False)
+    async def star_paper(request: Request) -> Response:
+        who = await signed_in(request)
+        if isinstance(who, Response):
+            return who
+        if who.restricted_mentor:
+            return await failed(
+                request,
+                "Team only",
+                "This section is only for team members.",
+                status=403,
+                member=who,
+            )
+        form = await form_with_csrf(request)
+        if form is None:
+            return await failed(request, "Form expired", "Reload the page and try again.", member=who)
+        path = str(form.get("path", "")).strip()
+        back = safe_back(str(form.get("back", "")), "/papers")
+        try:
+            res = await call(brain.toggle_paper_star, Actor(who, "the website"), path)
+        except (RuleError, ConflictError) as exc:
+            return await failed(request, "Not saved", str(exc), member=who)
+        return done(
+            request,
+            back,
+            ok=True,
+            path=res["path"],
+            starred=res["starred"],
+            starred_papers=res["starred_papers"],
         )
 
     @mcp.custom_route("/mentor-materials", methods=["GET"], include_in_schema=False)
@@ -974,7 +1109,7 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
             card["locked"] = area(p["path"]) == "protected"
             pages.append(card)
         listing["pages"] = sorted(pages, key=lambda c: (c["locked"], c["path"].endswith("README.md"), c["title"].lower()))
-        order = ["meetings", "mentor-materials", "memory", "people", "discussion", "materials", "data", "web"]
+        order = ["papers", "meetings", "mentor-materials", "memory", "people", "discussion", "materials", "data", "web"]
         listing["folders"].sort(key=lambda f: (order.index(f["path"]) if f["path"] in order else 99, f["path"]))
         return listing
 
@@ -1163,6 +1298,8 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
             return "Anyone on the team can add meetings and summaries.", False
         if kind == "mentor-materials":
             return "Anyone on the team can add or edit mentor materials.", False
+        if kind == "papers":
+            return "Anyone on the team can add or edit papers in this folder.", False
         admins = " or ".join(m.name for m in brain.team.members if m.admin) or "the admin"
         needed = brain.comments.approvals_needed()
         unit = "teammate agrees" if needed == 1 else "teammates agree"
@@ -1181,6 +1318,9 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
         reading_page: str,
         paper: dict[str, Any] | None,
         dynamic_papers: list[dict[str, Any]],
+        *,
+        is_main_paper: bool = False,
+        paper_starred: bool = False,
     ) -> Response:
         """A page shown as its interactive reading page, with everything the text view has beside it."""
         commentable = doc["id"].endswith(".md") and not doc["id"].startswith("discussion/")
@@ -1222,11 +1362,13 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
             who_can_edit=edit_text,
             locked=locked,
             commentable=commentable,
-            can_suggest=area(doc["id"]) in ("doc", "people", "meetings", "mentor-materials") and not who.restricted_mentor,
+            can_suggest=area(doc["id"]) in ("doc", "people", "meetings", "mentor-materials", "papers") and not who.restricted_mentor,
             groups=groups,
             loose=[t for t in loose if t["is_open"]],
             sources=sources,
             open_comments=open_comments,
+            is_main_paper=is_main_paper,
+            paper_starred=paper_starred,
         )
 
     @mcp.custom_route("/page/{path:path}", methods=["GET"], include_in_schema=False)
@@ -1260,11 +1402,16 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
             return await message(request, "Not found", str(exc), status=404, member=who)
         dynamic_papers, paper_by_path = await call(paper_catalog)
         paper = paper_by_path.get(doc["id"])
+        is_main_paper = (doc["id"] in paper_by_path) or (doc["id"].startswith("papers/") and doc["id"] != "papers/README.md")
+        starred_papers = set((await call(brain.get_settings)).get("starred_papers", []))
+        paper_starred = doc["id"] in starred_papers
         is_mentor_material = doc["id"].startswith("mentor-materials/")
         if is_mentor_material:
             section = "mentor-materials"
-        elif doc["id"] in paper_by_path or doc["id"] == "BRAIN.md":
-            section = f"doc:{doc['id']}"
+        elif is_main_paper:
+            section = "papers"
+        elif doc["id"] == "BRAIN.md":
+            section = "doc:BRAIN.md"
         else:
             section = "pages"
         # A page with an interactive reading page opens on it, inside the website: the reading page in its
@@ -1275,7 +1422,16 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
             if request.query_params.get("view") == "text":
                 return RedirectResponse(f"/page/{quote(doc['id'])}", status_code=303)
             return await render_reading_frame(
-                request, who, doc, history, section, reading_page, paper, dynamic_papers
+                request,
+                who,
+                doc,
+                history,
+                section,
+                reading_page,
+                paper,
+                dynamic_papers,
+                is_main_paper=is_main_paper,
+                paper_starred=paper_starred,
             )
         doc_text = doc["text"]
         if who.restricted_mentor and doc["id"].startswith("meetings/"):
@@ -1360,12 +1516,15 @@ def register_portal(mcp: FastMCP, brain: Brain, settings: Settings) -> None:
             who_can_edit=edit_text,
             locked=locked,
             commentable=commentable,
-            can_suggest=area(doc["id"]) in ("doc", "people", "meetings", "mentor-materials") and not who.restricted_mentor,
+            can_suggest=area(doc["id"]) in ("doc", "people", "meetings", "mentor-materials", "papers") and not who.restricted_mentor,
             sources=sources,
             loose=[t for t in loose if t["is_open"]],
             open_comments=open_comments,
             paper=paper,
             papers=dynamic_papers,
+            is_main_paper=is_main_paper,
+            paper_starred=paper_starred,
+            cover_page=False,
             is_meeting_page=is_meeting_page,
             is_mentor_material=is_mentor_material,
             meeting_mentor_visible=meeting_mentor_visible,

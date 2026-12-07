@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% import "_art.html" as art %}
 {% import "_parts.html" as parts %}
 {% block title %}Mentor materials · {{ brand_name|default('Team Brain') }}{% endblock %}
 {% block body %}
@@ -14,14 +13,14 @@
   </div>
   {% if not member.restricted_mentor %}
   <div class="actions">
-    <a class="btn" href="#new-material" data-open-form="new-material">{{ icon("plus", 18) }}Add material</a>
+    <a class="btn" href="#new-material" data-open-form="new-material">{{ icon("plus", 16) }}Add material</a>
   </div>
   {% endif %}
 </div>
 
 {% if not member.restricted_mentor %}
 <details class="paper new-task" id="new-material">
-  <summary class="new-task-summary">{{ icon("plus", 18) }}Add material</summary>
+  <summary class="new-task-summary">{{ icon("plus", 16) }}Add material</summary>
   <form method="post" action="/mentor-materials/new" class="task-form" enctype="multipart/form-data" data-busy-label="Sharing material...">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label for="material-title">Title</label>
@@ -30,9 +29,8 @@
     <span class="label-like">Upload a file <span class="hint">Optional (.md or .txt). If uploaded, its text is used as the content.</span></span>
     <label class="dropzone">
       <input type="file" name="file" accept=".md,.txt,text/markdown,text/plain">
-      <span class="crayon big green">{{ icon("upload", 24) }}</span>
+      <span class="dropzone-icon" aria-hidden="true">{{ icon("upload", 18) }}</span>
       <span><strong>Drop a .md or .txt file here, or click to choose one</strong><span class="filename small">Or write or paste markdown below.</span></span>
-      <span class="scissors" aria-hidden="true">{{ icon("scissors", 18) }}</span>
     </label>
 
     <label for="material-content">Content <span class="hint">Markdown supported. Leave empty if uploading a file above.</span></label>
@@ -42,7 +40,7 @@
     <input id="material-note" type="text" name="note" dir="auto" maxlength="200" placeholder="e.g. Q1 milestone update for mentors">
 
     <p class="form-actions">
-      <button class="btn" type="submit" data-busy-label="Sharing material...">{{ icon("plus", 18) }}<span class="label">Share with mentors</span></button>
+      <button class="btn" type="submit" data-busy-label="Sharing material..."><span class="label">Share with mentors</span></button>
     </p>
   </form>
 </details>
@@ -55,16 +53,16 @@
     <span class="ic-head{{ ' no-stamp' if not m.when }}">
       {% if m.when %}{% set dp = m.when|day_parts %}<span class="date-stamp" aria-hidden="true"><span class="m">{{ dp.month }}</span><span class="d">{{ dp.day }}</span></span>{% endif %}
       <h3 dir="auto">{{ m.title }}</h3>
-      <span class="ic-meta">{% if m.when %}Updated {{ m.when|nice_date }}{% endif %}{% if m.when and m.by %} · {% endif %}{% if m.by %}by {{ m.by }}{% endif %}</span>
+      <span class="ic-meta">{% if m.when %}Updated {{ m.when|nice_date }}{% endif %}{% if m.when and m.by %} · {% endif %}{% if m.by %}{{ m.by }}{% endif %}</span>
     </span>
     {% if m.summary %}<p class="excerpt" dir="auto">{{ m.summary }}</p>{% endif %}
     <div class="ic-foot">
       {% if m.words %}
-      <span class="tag green">{{ icon("clock", 13) }}{{ (m.words / 230)|round(0, 'ceil')|int }} min read</span>
-      <span class="tag">{{ "{:,}".format(m.words) }} words</span>
+      <span class="ic-stat">{{ (m.words / 230)|round(0, 'ceil')|int }} min read · {{ "{:,}".format(m.words) }} words</span>
       {% else %}
-      <span class="tag green">{{ icon("sparkles", 13) }}Material</span>
+      <span class="tag">Material</span>
       {% endif %}
+      <span class="pb-open">Open {{ icon("arrow-right", 14) }}</span>
     </div>
   </a>
   {% endfor %}
@@ -74,10 +72,9 @@
 {% else %}
 <div class="paper">
   <div class="empty">
-    {{ art.notebook("empty-materials") }}
     <strong>No mentor materials yet</strong>
     <span>Add a brief, update, or markdown file to share directly with mentors. Files saved by your AI in <code>mentor-materials/</code> also appear here.</span>
-    <div><a class="btn small" href="#new-material" data-open-form="new-material">{{ icon("plus", 16) }}Add material</a></div>
+    <div><a class="btn small" href="#new-material" data-open-form="new-material">{{ icon("plus", 15) }}Add material</a></div>
   </div>
 </div>
 {% endif %}

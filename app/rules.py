@@ -24,6 +24,7 @@ PROTECTED_FILES = frozenset(
         "people/README.md",
         "meetings/README.md",
         "mentor-materials/README.md",
+        "papers/README.md",
         "discussion/README.md",
         SETTINGS_FILE,
         BRAIN_CONFIG_FILE,
@@ -81,7 +82,7 @@ def area(path: str) -> str:
     top = path.split("/", 1)[0]
     if top == "people":
         return "people" if path.count("/") >= 2 else "doc"
-    if top in ("memory", "discussion", "meetings", "mentor-materials") and "/" in path:
+    if top in ("memory", "discussion", "meetings", "mentor-materials", "papers") and "/" in path:
         return top
     return "doc"
 

@@ -8,13 +8,12 @@
     <p>Control how AI agents summarize meetings, which meetings are shared with mentors, and each mentor's one-time access code.</p>
   </div>
   <div class="actions">
-    <a class="btn ghost small" href="/mentor-materials">{{ icon("sparkles", 16) }}<span>Open Mentor materials{% if materials_count %} ({{ materials_count }}){% endif %}</span></a>
+    <a class="btn ghost small" href="/mentor-materials"><span>Mentor materials{% if materials_count %} ({{ materials_count }}){% endif %}</span></a>
   </div>
 </div>
 
 {% if notice %}
 <div class="mentor-banner" role="status">
-  {{ icon("check-circle", 20) }}
   <div><strong>Updated:</strong> {{ notice }}</div>
 </div>
 {% endif %}
@@ -22,7 +21,6 @@
 <div class="settings-stack">
   <section class="settings-card" id="summary-mode">
     <div class="settings-card-head">
-      <span class="crayon violet">{{ icon("sparkles", 20) }}</span>
       <h2>Meeting summaries by AI agents</h2>
     </div>
     <p class="muted">Choose whether AI agents write one team summary per meeting or a second dedicated summary for mentors.</p>
@@ -42,7 +40,7 @@
         </label>
       </div>
       <div class="setting-row-actions">
-        <button type="submit" class="btn small">{{ icon("check", 16) }}<span class="label">Save mode</span></button>
+        <button type="submit" class="btn small"><span class="label">Save mode</span></button>
         <span class="inline-saved" hidden aria-live="polite"></span>
       </div>
     </form>
@@ -50,7 +48,6 @@
 
   <section class="settings-card" id="meeting-visibility">
     <div class="settings-card-head">
-      <span class="crayon green">{{ icon("eye", 20) }}</span>
       <h2>Meeting visibility for mentors</h2>
     </div>
     <p class="muted">New meetings are visible only to the team by default. Turn on visibility below (or directly on any meeting page) to share a meeting's summary with mentors. Mentors never see raw meeting transcripts unless given full access.</p>
@@ -75,11 +72,11 @@
             </td>
             <td>
               {% if m.has_mentor_summary %}
-              <span class="tag green">{{ icon("check-circle", 13) }}Mentor summary ready</span>
+              <span class="tag green">Mentor summary ready</span>
               {% elif m.has_summary %}
-              <span class="tag blue">{{ icon("file", 13) }}Group summary</span>
+              <span class="tag blue">Group summary</span>
               {% else %}
-              <span class="tag">{{ icon("clock", 13) }}No summary yet</span>
+              <span class="tag">No summary yet</span>
               {% endif %}
             </td>
             <td>
@@ -88,7 +85,7 @@
                 <input type="hidden" name="path" value="{{ m.path }}">
                 <input type="hidden" name="back" value="/settings">
                 <input type="hidden" name="visible" value="{{ '0' if m.mentor_visible else '1' }}">
-                <button type="submit" class="vis-toggle{{ ' on' if m.mentor_visible }}" aria-pressed="{{ 'true' if m.mentor_visible else 'false' }}" data-label-on="Visible to mentors" data-label-off="Team only">{{ icon("eye", 15) }}<span class="label">{{ "Visible to mentors" if m.mentor_visible else "Team only" }}</span></button>
+                <button type="submit" class="vis-toggle{{ ' on' if m.mentor_visible }}" aria-pressed="{{ 'true' if m.mentor_visible else 'false' }}" data-label-on="Visible to mentors" data-label-off="Team only"><span class="label">{{ "Visible to mentors" if m.mentor_visible else "Team only" }}</span></button>
               </form>
             </td>
           </tr>
@@ -103,11 +100,10 @@
 
   <section class="settings-card" id="mentors">
     <div class="settings-card-head">
-      <span class="crayon orange">{{ icon("key", 20) }}</span>
       <h2>Mentors &amp; one-time access codes</h2>
     </div>
     <div class="mentor-code-box">
-      <p class="mentor-code-warn">{{ icon("shield", 16) }}<span>Each mentor code is one-time use. Once the mentor connects their AI agent, the code is automatically burned and disabled while their AI stays connected via OAuth. You can generate a fresh one-time code anytime, or revoke all access to immediately disconnect their browser and AI.</span></p>
+      <p class="mentor-code-warn">Each mentor code is one-time use. Once the mentor connects their AI agent, the code is automatically burned and disabled while their AI stays connected via OAuth. You can generate a fresh one-time code anytime, or revoke all access to immediately disconnect their browser and AI.</p>
     </div>
 
     <form method="post" action="/settings/mentors/add" data-busy-label="Adding mentor...">
@@ -123,8 +119,8 @@
         </div>
       </div>
       <div class="form-actions setting-row-actions">
-        <label class="for-chip everyone"><input type="checkbox" name="full_access" value="1"><span>{{ icon("shield", 14) }}Give full access (like a team member)</span></label>
-        <button type="submit" class="btn small" data-busy-label="Adding mentor...">{{ icon("user-plus", 16) }}<span class="label">Add mentor &amp; create code</span></button>
+        <label class="for-chip everyone"><input type="checkbox" name="full_access" value="1"><span>Give full access (like a team member)</span></label>
+        <button type="submit" class="btn small" data-busy-label="Adding mentor...">{{ icon("plus", 15) }}<span class="label">Add mentor &amp; create code</span></button>
       </div>
     </form>
 
@@ -135,7 +131,7 @@
         <article class="mentor-card" id="mentor-{{ m.slug }}">
           <div class="setting-row">
             <div class="setting-row-actions">
-              {{ avatar(m.name) }}
+              {{ avatar(m.name, "sm") }}
               <div class="setting-row-main">
                 <strong dir="auto">{{ m.name }}</strong>
                 {% if m.note %}<small dir="auto">{{ m.note }}</small>{% endif %}
@@ -143,15 +139,15 @@
             </div>
             <div class="setting-row-actions">
               {% if m.status == 'unused' %}
-              <span class="tag blue">Unused one-time code</span>
+              <span class="tag blue">Unused code</span>
               {% elif m.status == 'web_only' %}
-              <span class="tag amber">Signed in on web · waiting for AI</span>
+              <span class="tag amber">Web active · awaiting AI</span>
               {% elif m.status == 'used' %}
-              <span class="tag green">Code used · AI connected</span>
+              <span class="tag green">AI connected</span>
               {% else %}
               <span class="tag">No active access</span>
               {% endif %}
-              <span class="tag{{ ' blue' if m.source == 'env' else '' }}">{{ "From TEAM_JSON" if m.source == "env" else "Settings mentor" }}</span>
+              <span class="tag">{{ "TEAM_JSON" if m.source == "env" else "Settings" }}</span>
               {% if m.has_email %}<span class="tag green">Google sign-in</span>{% endif %}
             </div>
           </div>
@@ -166,7 +162,7 @@
                 <input type="hidden" name="csrf" value="{{ csrf }}">
                 <input type="hidden" name="slug" value="{{ m.slug }}">
                 <input type="hidden" name="full_access" value="{{ '0' if m.full_access else '1' }}">
-                <button type="submit" class="access-pill{{ ' on' if m.full_access }}" aria-pressed="{{ 'true' if m.full_access else 'false' }}" data-label-on="Full access" data-label-off="Simplified">{{ icon("shield", 15) }}<span class="label">{{ "Full access" if m.full_access else "Simplified" }}</span></button>
+                <button type="submit" class="access-pill{{ ' on' if m.full_access }}" aria-pressed="{{ 'true' if m.full_access else 'false' }}" data-label-on="Full access" data-label-off="Simplified"><span class="label">{{ "Full access" if m.full_access else "Simplified" }}</span></button>
               </form>
             </div>
           </div>
@@ -188,14 +184,14 @@ This code is one-time use: please keep it private and never share it with anyone
             <form method="post" action="/settings/mentors/regenerate" class="vis-form" data-busy-label="Generating...">
               <input type="hidden" name="csrf" value="{{ csrf }}">
               <input type="hidden" name="slug" value="{{ m.slug }}">
-              <button type="submit" class="chip" data-confirm="Generate a new one-time code for {{ m.name }}? The current unused code will be replaced." data-busy-label="Generating...">{{ icon("refresh", 14) }}<span class="label">New one-time code</span></button>
+              <button type="submit" class="chip" data-confirm="Generate a new one-time code for {{ m.name }}? The current unused code will be replaced." data-busy-label="Generating..."><span class="label">New one-time code</span></button>
             </form>
             <form method="post" action="/settings/mentors/revoke" class="vis-form" data-busy-label="Revoking...">
               <input type="hidden" name="csrf" value="{{ csrf }}">
               <input type="hidden" name="slug" value="{{ m.slug }}">
-              <button type="submit" class="chip danger" data-confirm="Revoke all access for {{ m.name }}? Their web sessions and connected AI agents will be disconnected right away." data-busy-label="Revoking...">{{ icon("lock", 14) }}<span class="label">Revoke all access</span></button>
+              <button type="submit" class="chip danger" data-confirm="Revoke all access for {{ m.name }}? Their web sessions and connected AI agents will be disconnected right away." data-busy-label="Revoking..."><span class="label">Revoke all access</span></button>
             </form>
-            <p class="mentor-code-warn">{{ icon("shield", 14) }}<span>Personal one-time code. Remind {{ m.name }} never to share it; it is disabled automatically once their AI connects.</span></p>
+            <p class="mentor-code-warn">Personal one-time code. Remind {{ m.name }} never to share it; it is disabled automatically once their AI connects.</p>
           </div>
           {% elif m.status == 'used' %}
           <div class="mentor-code-box is-used">
@@ -203,12 +199,12 @@ This code is one-time use: please keep it private and never share it with anyone
             <form method="post" action="/settings/mentors/regenerate" class="vis-form" data-busy-label="Generating...">
               <input type="hidden" name="csrf" value="{{ csrf }}">
               <input type="hidden" name="slug" value="{{ m.slug }}">
-              <button type="submit" class="chip" title="Does not disconnect their existing AI" data-busy-label="Generating...">{{ icon("key", 14) }}<span class="label">Generate new one-time code</span></button>
+              <button type="submit" class="chip" title="Does not disconnect their existing AI" data-busy-label="Generating..."><span class="label">Generate new one-time code</span></button>
             </form>
             <form method="post" action="/settings/mentors/revoke" class="vis-form" data-busy-label="Revoking...">
               <input type="hidden" name="csrf" value="{{ csrf }}">
               <input type="hidden" name="slug" value="{{ m.slug }}">
-              <button type="submit" class="chip danger" data-confirm="Revoke all access for {{ m.name }}? Their web sessions and connected AI agents will be disconnected right away." data-busy-label="Revoking...">{{ icon("lock", 14) }}<span class="label">Revoke all access</span></button>
+              <button type="submit" class="chip danger" data-confirm="Revoke all access for {{ m.name }}? Their web sessions and connected AI agents will be disconnected right away." data-busy-label="Revoking..."><span class="label">Revoke all access</span></button>
             </form>
             <p class="small muted" style="width: 100%; margin: 0;">Generating a new one-time code does not disconnect their existing AI.</p>
           </div>
@@ -218,7 +214,7 @@ This code is one-time use: please keep it private and never share it with anyone
             <form method="post" action="/settings/mentors/regenerate" class="vis-form" data-busy-label="Generating...">
               <input type="hidden" name="csrf" value="{{ csrf }}">
               <input type="hidden" name="slug" value="{{ m.slug }}">
-              <button type="submit" class="btn small" data-busy-label="Generating...">{{ icon("key", 15) }}<span class="label">Generate one-time code</span></button>
+              <button type="submit" class="btn small" data-busy-label="Generating..."><span class="label">Generate one-time code</span></button>
             </form>
           </div>
           {% endif %}
@@ -228,7 +224,7 @@ This code is one-time use: please keep it private and never share it with anyone
             <form method="post" action="/settings/mentors/remove" class="vis-form" data-busy-label="Removing...">
               <input type="hidden" name="csrf" value="{{ csrf }}">
               <input type="hidden" name="slug" value="{{ m.slug }}">
-              <button type="submit" class="chip danger" data-confirm="Remove {{ m.name }}? Their access will end right away." data-busy-label="Removing...">{{ icon("trash", 14) }}<span class="label">Remove</span></button>
+              <button type="submit" class="chip danger" data-confirm="Remove {{ m.name }}? Their access will end right away." data-busy-label="Removing..."><span class="label">Remove</span></button>
             </form>
           </div>
           {% endif %}
