@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% block title %}Search · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>Search</h1><p>Every page, transcript, and reply across the workspace. Put an exact phrase in "double quotes".</p></div></div>
+<form class="bigsearch" action="/search" method="get" role="search">
+  {{ icon("search", 22) }}
+  <input type="search" name="q" value="{{ query }}" dir="auto" placeholder="Search pages, meetings, interviews, or exact phrases" aria-label="Search" autofocus>
+  <button class="btn" type="submit">Search</button>
+</form>
+{% if query %}
+<p class="result-count">{{ results|length }} result{{ "s" if results|length != 1 }} for “<span dir="auto">{{ query }}</span>”</p>
+{% if results %}
+<div class="paper ruled-list">
+  {% for r in results %}{{ parts.page_row(r.id, r.title, r.id, snippet=highlight(r.snippet, query)) }}{% endfor %}
+</div>
+{% else %}
+<div class="paper">{{ parts.empty("plane", "Nothing found", "Try fewer words or another phrasing.") }}</div>
+{% endif %}
+{% endif %}
+{% endblock %}

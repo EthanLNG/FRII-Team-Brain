@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% import "_art.html" as art %}
+{% block body %}
+<div class="paper message-card">
+  {{ parts.empty("plane", title, text) }}
+  <p class="center"><a class="btn ghost" href="/">{{ icon("home", 18) }}Back to the dashboard</a></p>
+</div>
+{% endblock %}
+{% block public %}
+<main class="landing">
+  <section class="chalkboard landing-board small-board">
+    <div class="board-text">
+      <div class="brand-sticker">{{ art.logo(30) }}<span>{{ brand_name|default('Team Brain') }}</span></div>
+      <h1 class="chalk-title">{{ title }}</h1>
+      {{ art.squiggle("chalk-line") }}
+      <p>{{ text }}</p>
+      <a class="google" href="/">Back to the start</a>
+    </div>
+  </section>
+</main>
+{% endblock %}

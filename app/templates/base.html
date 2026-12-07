@@ -1,0 +1,114 @@
+<!doctype html>
+{% import "_art.html" as art %}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>{% block title %}{{ brand_name|default('Team Brain') }}{% endblock %}</title>
+<link rel="icon" href="/static/favicon.svg?v={{ asset_version }}" type="image/svg+xml">
+<link rel="preload" href="/static/rubik.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/brain.css?v={{ asset_version }}">
+<script src="/static/brain.js?v={{ asset_version }}" defer></script>
+{% if member %}
+<meta name="csrf-token" content="{{ csrf }}">
+<script type="application/json" id="me">{{ me_json|tojson }}</script>
+<script type="application/json" id="team-list">{{ team_list|tojson }}</script>
+<style>.mention[data-who="{{ member.slug }}"]{% if not member.restricted_mentor %}, .mention[data-who="everyone"]{% endif %} { background: var(--blue); color: #ffffff; }</style>
+{% endif %}
+  {% if cover_page %}<noscript><style>body.has-cover main.content > * { display: revert !important; } .cover-open { display: none !important; }</style></noscript>{% endif %}
+  <noscript><style>.threads.folded > * { display: revert !important; } .threads.folded > .stack-more { display: none !important; }</style></noscript>
+</head>
+{% if member %}
+<body class="{{ 'has-frame' if frame_page }}{{ ' has-cover' if cover_page }}">
+{{ art.network_bg() }}
+<div class="shell">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="/">
+      <span class="brand-mark">{{ art.logo(34) }}</span>
+      <span class="brand-label"><strong>{{ brand_name|default('Team Brain') }}</strong><small>{{ brand_tagline|default('Shared Team Workspace') }}</small></span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      {% set paper_sections = papers|map(attribute="path")|map("replace", "", "")|list %}
+      {% if member.restricted_mentor %}
+      <a class="nav-item {{ 'active' if section == 'home' }}" href="/">{{ icon("home") }}<span>Overview</span></a>
+      <a class="nav-item {{ 'active' if section == 'papers' or (section.startswith('doc:') and section[4:] in paper_sections) }}" href="/papers">{{ icon("book") }}<span>Main papers</span></a>
+      <a class="nav-item {{ 'active' if section == 'mentor-materials' }}" href="/mentor-materials">{{ icon("sparkles") }}<span>Mentor materials</span>{% if nav.mentor_materials %}<span class="count">{{ nav.mentor_materials }}</span>{% endif %}</a>
+      <a class="nav-item {{ 'active' if section == 'meetings' }}" href="/meetings">{{ icon("calendar") }}<span>Meeting summaries</span>{% if nav.meetings %}<span class="count">{{ nav.meetings }}</span>{% endif %}</a>
+      <a class="nav-item {{ 'active' if section == 'interviews' }}" href="/interviews">{{ icon("mic") }}<span>Interviews</span></a>
+      <a class="nav-item {{ 'active' if section == 'connections' }}" href="/connections">{{ icon("network") }}<span>Networking</span></a>
+      <div class="nav-label">Your AI</div>
+      <a class="nav-item {{ 'active' if section == 'connect' }}" href="/connect">{{ icon("plug") }}<span>Connect your AI</span></a>
+      {% else %}
+      <a class="nav-item {{ 'active' if section == 'home' }}" href="/">{{ icon("home") }}<span>Dashboard</span></a>
+      <a class="nav-item {{ 'active' if section == 'tasks' }}" href="/tasks">{{ icon("kanban") }}<span>Tasks</span>{% if nav.my_tasks %}<span class="count" title="Open tasks for you">{{ nav.my_tasks }}</span>{% endif %}</a>
+      <a class="nav-item {{ 'active' if section == 'papers' or (section.startswith('doc:') and section[4:] in paper_sections) }}" href="/papers">{{ icon("book") }}<span>Main papers</span></a>
+      <a class="nav-item {{ 'active' if section == 'meetings' }}" href="/meetings">{{ icon("calendar") }}<span>Meetings</span>{% if nav.meetings %}<span class="count">{{ nav.meetings }}</span>{% endif %}</a>
+      <a class="nav-item {{ 'active' if section == 'mentor-materials' }}" href="/mentor-materials">{{ icon("sparkles") }}<span>Mentor materials</span>{% if nav.mentor_materials %}<span class="count">{{ nav.mentor_materials }}</span>{% endif %}</a>
+      <a class="nav-item {{ 'active' if section == 'interviews' }}" href="/interviews">{{ icon("mic") }}<span>Interviews</span></a>
+      <a class="nav-item {{ 'active' if section == 'connections' }}" href="/connections">{{ icon("network") }}<span>Networking</span></a>
+      <a class="nav-item {{ 'active' if section == 'people' }}" href="/people">{{ icon("users") }}<span>People</span></a>
+      <div class="nav-label">Your AI</div>
+      <a class="nav-item {{ 'active' if section == 'connect' }}" href="/connect">{{ icon("plug") }}<span>Connect your AI</span></a>
+      <a class="nav-item {{ 'active' if section == 'doc:BRAIN.md' }}" href="/page/BRAIN.md">{{ icon("lock") }}<span>The brain's rules</span></a>
+      {% if member.admin %}
+      <div class="nav-label">Admin</div>
+      <a class="nav-item {{ 'active' if section == 'settings' }}" href="/settings">{{ icon("settings") }}<span>Settings</span></a>
+      {% endif %}
+      {% endif %}
+    </nav>
+    <div class="sidebar-foot">
+      {{ avatar(member.name) }}
+      <span class="who"><strong>{{ member.name }}</strong>{% if member.restricted_mentor %}<span class="small">Mentor</span>{% else %}<a class="small" href="/browse/people/{{ member.slug }}">people/{{ member.slug }}/</a>{% endif %}</span>
+      <a class="signout" href="/logout" title="Sign out" aria-label="Sign out">{{ icon("log-out", 18) }}</a>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <button class="btn ghost small menu-button" type="button" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">{{ icon("menu", 18) }}</button>
+      <form class="searchbar" action="/search" method="get" role="search">
+        {{ icon("search", 18) }}
+        <input type="search" name="q" value="{{ query|default('') }}" placeholder="{{ 'Search papers, materials and meetings' if member.restricted_mentor else 'Search the workspace' }}" aria-label="Search the workspace" dir="auto">
+        <kbd class="key" aria-hidden="true">/</kbd>
+      </form>
+      {% if not member.restricted_mentor %}
+      <a class="btn ghost small all-pages{{ ' on' if section == 'pages' }}" href="/browse"{% if section == 'pages' %} aria-current="page"{% endif %} title="Every page in the brain, folder by folder">{{ icon("folder", 17) }}<span class="label">All pages</span></a>
+      {% endif %}
+      <div class="actions">
+        {% if doc_page or frame_page %}
+        {% if doc_page %}
+        <div class="zoom-tools" role="group" aria-label="Text size">
+          <button type="button" class="btn ghost small" data-zoom="-1" aria-label="Smaller" title="Smaller (-)">{{ icon("minus", 16) }}</button>
+          <button type="button" class="btn ghost small zoom-level" data-zoom="0" title="Back to 120% (0)">120%</button>
+          <button type="button" class="btn ghost small" data-zoom="1" aria-label="Bigger" title="Bigger (+)">{{ icon("plus", 16) }}</button>
+        </div>
+        {% endif %}
+        <button type="button" class="btn ghost small comments-toggle" hidden aria-pressed="false" title="Hide or show the comments and edit notes on this page">{{ icon("eye-off", 18) }}<span class="label">Hide comments</span></button>
+        <button type="button" class="btn small fullscreen-toggle" aria-pressed="false" title="Read the page alone, without the menus. Comments move beside the text.">{{ icon("maximize", 18) }}<span class="label">Full screen</span></button>
+        {% else %}
+        <div class="bell-wrap">
+          <a class="btn ghost small bell" href="/notifications" aria-haspopup="true" aria-expanded="false" title="What's about you: mentions, replies, your tasks and what waits on you">{{ icon("bell", 19) }}<span class="sr-only">Notifications</span><span class="bell-count" hidden></span></a>
+          <div class="bell-panel" hidden></div>
+        </div>
+        {% endif %}
+      </div>
+    </header>
+    <main class="content">{% block body %}{% endblock %}</main>
+  </div>
+</div>
+{# The reply pop-up's own text size, shown just outside its top right corner (brain.js). #}
+<template id="convo-zoom">
+  <div class="convo-zoom" role="group" aria-label="Text size of this pop-up">
+    <button type="button" data-czoom="-1" aria-label="Smaller" title="Smaller (-)">{{ icon("minus", 22) }}</button>
+    <button type="button" class="zoom-level" data-czoom="0" title="Back to 100% (0)">100%</button>
+    <button type="button" data-czoom="1" aria-label="Bigger" title="Bigger (+)">{{ icon("plus", 22) }}</button>
+  </div>
+</template>
+</body>
+{% else %}
+<body class="public">
+{{ art.network_bg() }}
+{% block public %}{% endblock %}
+</body>
+{% endif %}
+</html>

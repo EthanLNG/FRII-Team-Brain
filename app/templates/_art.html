@@ -1,0 +1,507 @@
+{# Minimal geometric blue-on-white SVG artwork and top-right sci-fi network backdrop.
+   Pass a unique id when an illustration can appear more than once on the same page. #}
+
+{# Top-right sci-fi blue network backdrop rendered behind pages. #}
+{% macro network_bg() %}
+<div class="sci-net-bg" aria-hidden="true">
+  <svg class="sci-net-svg" viewBox="0 0 820 580" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMaxYMin slice">
+    <defs>
+      <radialGradient id="sn-glow-a" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(756 48) rotate(138) scale(500 390)">
+        <stop offset="0%" stop-color="#bfdbfe" stop-opacity="0.54"/>
+        <stop offset="34%" stop-color="#dbeafe" stop-opacity="0.34"/>
+        <stop offset="68%" stop-color="#e0f2fe" stop-opacity="0.14"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="sn-glow-b" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(568 146) rotate(145) scale(295 230)">
+        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.18"/>
+        <stop offset="52%" stop-color="#dbeafe" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="sn-line-main" x1="812" y1="8" x2="260" y2="430" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#2563eb" stop-opacity="0.48"/>
+        <stop offset="45%" stop-color="#3b82f6" stop-opacity="0.35"/>
+        <stop offset="78%" stop-color="#0ea5e9" stop-opacity="0.22"/>
+        <stop offset="100%" stop-color="#93c5fd" stop-opacity="0.03"/>
+      </linearGradient>
+      <linearGradient id="sn-beam" x1="792" y1="28" x2="430" y2="286" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.68"/>
+        <stop offset="50%" stop-color="#2563eb" stop-opacity="0.46"/>
+        <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.08"/>
+      </linearGradient>
+      <radialGradient id="sn-hub-halo" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.46"/>
+        <stop offset="56%" stop-color="#60a5fa" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="#2563eb" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+
+    {# Soft luminous ice-blue radial aura in top-right #}
+    <rect width="820" height="580" fill="url(#sn-glow-a)"/>
+    <rect width="820" height="580" fill="url(#sn-glow-b)"/>
+
+    {# Faint geometric radar and orbital arcs anchored off top-right #}
+    <g stroke-linecap="round">
+      <circle cx="796" cy="18" r="142" stroke="#2563eb" stroke-opacity="0.24" stroke-width="1.25" stroke-dasharray="18 8 3 8"/>
+      <circle cx="796" cy="18" r="236" stroke="#3b82f6" stroke-opacity="0.18" stroke-width="1.1"/>
+      <circle cx="796" cy="18" r="342" stroke="#0ea5e9" stroke-opacity="0.16" stroke-width="1.05" stroke-dasharray="4 9"/>
+      <circle cx="796" cy="18" r="456" stroke="#3b82f6" stroke-opacity="0.12" stroke-width="1" stroke-dasharray="28 14 5 14"/>
+      <circle cx="796" cy="18" r="574" stroke="#60a5fa" stroke-opacity="0.07" stroke-width="1"/>
+    </g>
+
+    {# Subtle radial telemetry rays and arc calibration ticks #}
+    <g stroke="#0ea5e9" stroke-opacity="0.18" stroke-width="1">
+      <line x1="796" y1="18" x2="478" y2="88"/>
+      <line x1="796" y1="18" x2="442" y2="238"/>
+      <line x1="796" y1="18" x2="548" y2="388"/>
+      <line x1="796" y1="18" x2="718" y2="452"/>
+    </g>
+    <g stroke="#2563eb" stroke-opacity="0.28" stroke-width="1.2" stroke-linecap="round">
+      <line x1="658" y1="50" x2="665" y2="48"/>
+      <line x1="680" y1="100" x2="686" y2="95"/>
+      <line x1="726" y1="142" x2="730" y2="136"/>
+      <line x1="572" y1="90" x2="579" y2="87"/>
+      <line x1="612" y1="168" x2="618" y2="163"/>
+      <line x1="682" y1="224" x2="686" y2="218"/>
+    </g>
+
+    {# Subtle angled sci-fi circuit bus traces in top-right corner #}
+    <g stroke="#0ea5e9" stroke-opacity="0.28" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M818 68 H764 L738 94 H692"/>
+      <path d="M818 184 H778 L754 208 H728"/>
+      <path d="M648 12 V42 L624 66 H584"/>
+    </g>
+
+    {# Back-layer geometric triangulation mesh #}
+    <g stroke="#3b82f6" stroke-opacity="0.24" stroke-width="1.05" stroke-linejoin="round">
+      <path d="M236 32 L338 78 L422 24 L526 56 L618 14 L718 42 L808 16"/>
+      <path d="M236 32 L292 146 L386 168 L338 78 L468 122 L526 56 L608 118 L618 14"/>
+      <path d="M292 146 L346 254 L448 242 L386 168 L516 206 L468 122"/>
+      <path d="M346 254 L418 344 L518 312 L448 242 L578 278 L516 206"/>
+      <path d="M418 344 L506 416 L604 374 L518 312 L658 340 L578 278"/>
+      <path d="M506 416 L622 468 L704 422 L604 374 L742 368 L658 340"/>
+      <path d="M658 340 L762 292 L812 224 L728 212 L650 246 L578 278"/>
+      <path d="M742 368 L806 430 L704 422"/>
+      <path d="M214 108 L292 146 L254 226 L346 254"/>
+    </g>
+
+    {# Primary crisp sci-fi network mesh #}
+    <g stroke="url(#sn-line-main)" stroke-width="1.45" stroke-linejoin="round">
+      <path d="M422 24 L468 122 L564 152 L608 118 L718 42 L772 118 L674 166 L608 118"/>
+      <path d="M526 56 L674 166 L728 212 L772 118 L814 148"/>
+      <path d="M468 122 L516 206 L564 152 L650 246 L674 166"/>
+      <path d="M516 206 L578 278 L650 246 L728 212 L762 292 L658 340 L650 246"/>
+      <path d="M386 168 L448 242 L516 206"/>
+      <path d="M448 242 L518 312 L578 278"/>
+      <path d="M518 312 L604 374 L658 340"/>
+      <path d="M674 166 L808 16"/>
+      <path d="M564 152 L718 42"/>
+      <path d="M604 374 L742 368 L762 292"/>
+    </g>
+
+    {# Highlighted data-flow signal vectors #}
+    <g stroke="url(#sn-beam)" stroke-width="2" stroke-linecap="round">
+      <path d="M772 118 L674 166 L564 152 L468 122"/>
+      <path d="M718 42 L674 166 L650 246 L578 278"/>
+      <path d="M772 118 L728 212 L762 292"/>
+    </g>
+
+    {# Soft glowing hub halos #}
+    <circle cx="674" cy="166" r="28" fill="url(#sn-hub-halo)"/>
+    <circle cx="564" cy="152" r="24" fill="url(#sn-hub-halo)"/>
+    <circle cx="728" cy="212" r="26" fill="url(#sn-hub-halo)"/>
+    <circle cx="772" cy="118" r="22" fill="url(#sn-hub-halo)"/>
+    <circle cx="650" cy="246" r="20" fill="url(#sn-hub-halo)"/>
+    <circle cx="658" cy="340" r="18" fill="url(#sn-hub-halo)"/>
+
+    {# Crisp static outer rings on double-ring hub nodes #}
+    <g fill="none" stroke-width="1.25">
+      <circle cx="674" cy="166" r="9.2" stroke="#2563eb" stroke-opacity="0.48"/>
+      <circle cx="564" cy="152" r="8.2" stroke="#0ea5e9" stroke-opacity="0.46"/>
+      <circle cx="728" cy="212" r="8.6" stroke="#2563eb" stroke-opacity="0.46"/>
+      <circle cx="772" cy="118" r="8" stroke="#1d4ed8" stroke-opacity="0.44"/>
+      <circle cx="650" cy="246" r="7.5" stroke="#0ea5e9" stroke-opacity="0.42"/>
+      <circle cx="658" cy="340" r="7.2" stroke="#3b82f6" stroke-opacity="0.4"/>
+    </g>
+
+    {# Animated breathing pulse rings on key hub nodes #}
+    <circle class="net-pulse" cx="674" cy="166" r="12" stroke="#2563eb" stroke-width="1.45" stroke-opacity="0.58"/>
+    <circle class="net-pulse d2" cx="564" cy="152" r="10.5" stroke="#0ea5e9" stroke-width="1.35" stroke-opacity="0.55"/>
+    <circle class="net-pulse d3" cx="728" cy="212" r="11.5" stroke="#3b82f6" stroke-width="1.35" stroke-opacity="0.54"/>
+    <circle class="net-pulse d4" cx="658" cy="340" r="9.5" stroke="#0ea5e9" stroke-width="1.25" stroke-opacity="0.48"/>
+
+    {# Tiny glowing signal pulses along active vector paths #}
+    <g>
+      <circle class="net-signal" cx="723" cy="142" r="2.6" fill="#0ea5e9"/>
+      <circle class="net-signal s2" cx="619" cy="159" r="2.4" fill="#2563eb"/>
+      <circle class="net-signal s3" cx="696" cy="104" r="2.4" fill="#0ea5e9"/>
+      <circle class="net-signal s4" cx="750" cy="165" r="2.3" fill="#3b82f6"/>
+      <circle class="net-signal s5" cx="662" cy="206" r="2.2" fill="#0ea5e9"/>
+    </g>
+
+    {# Precision reticle diamonds at accent vertices #}
+    <g stroke="#0ea5e9" stroke-width="1.2" stroke-opacity="0.55">
+      <path d="M772 106 L784 118 L772 130 L760 118 Z"/>
+      <path d="M516 198 L524 206 L516 214 L508 206 Z" stroke-opacity="0.42"/>
+      <path d="M718 33 L727 42 L718 51 L709 42 Z" stroke="#2563eb" stroke-opacity="0.48"/>
+    </g>
+
+    {# Primary network hub nodes #}
+    <g>
+      <circle cx="674" cy="166" r="5.2" fill="#2563eb"/>
+      <circle cx="674" cy="166" r="2.1" fill="#ffffff"/>
+
+      <circle cx="564" cy="152" r="4.6" fill="#0ea5e9"/>
+      <circle cx="564" cy="152" r="1.9" fill="#ffffff"/>
+
+      <circle cx="728" cy="212" r="4.8" fill="#2563eb"/>
+      <circle cx="728" cy="212" r="1.9" fill="#ffffff"/>
+
+      <circle cx="772" cy="118" r="4.4" fill="#1d4ed8"/>
+      <circle cx="772" cy="118" r="1.7" fill="#ffffff"/>
+
+      <circle cx="650" cy="246" r="4.2" fill="#0ea5e9"/>
+      <circle cx="650" cy="246" r="1.6" fill="#ffffff"/>
+
+      <circle cx="658" cy="340" r="4" fill="#2563eb"/>
+      <circle cx="658" cy="340" r="1.5" fill="#ffffff"/>
+    </g>
+
+    {# Secondary crisp mesh nodes #}
+    <g>
+      <circle cx="718" cy="42" r="3.8" fill="#2563eb" fill-opacity="0.86"/>
+      <circle cx="608" cy="118" r="3.5" fill="#ffffff" stroke="#2563eb" stroke-width="1.9"/>
+      <circle cx="468" cy="122" r="3.6" fill="#3b82f6" fill-opacity="0.82"/>
+      <circle cx="516" cy="206" r="3.4" fill="#ffffff" stroke="#0ea5e9" stroke-width="1.8"/>
+      <circle cx="578" cy="278" r="3.5" fill="#2563eb" fill-opacity="0.76"/>
+      <circle cx="762" cy="292" r="3.6" fill="#0ea5e9" fill-opacity="0.84"/>
+      <circle cx="604" cy="374" r="3.1" fill="#ffffff" stroke="#3b82f6" stroke-width="1.7"/>
+      <circle cx="518" cy="312" r="2.9" fill="#3b82f6" fill-opacity="0.66"/>
+      <circle cx="448" cy="242" r="3" fill="#60a5fa" fill-opacity="0.72"/>
+      <circle cx="526" cy="56" r="3.2" fill="#0ea5e9" fill-opacity="0.74"/>
+      <circle cx="386" cy="168" r="2.7" fill="#ffffff" stroke="#60a5fa" stroke-width="1.6"/>
+      <circle cx="742" cy="368" r="3" fill="#3b82f6" fill-opacity="0.64"/>
+      <circle cx="422" cy="24" r="2.8" fill="#60a5fa" fill-opacity="0.6"/>
+      <circle cx="338" cy="78" r="2.5" fill="#60a5fa" fill-opacity="0.52"/>
+    </g>
+
+    {# Micro-telemetry dots fading toward edges #}
+    <g fill="#3b82f6">
+      <circle cx="292" cy="146" r="2.1" fill-opacity="0.4"/>
+      <circle cx="346" cy="254" r="2" fill-opacity="0.34"/>
+      <circle cx="418" cy="344" r="2" fill-opacity="0.32"/>
+      <circle cx="506" cy="416" r="2.1" fill-opacity="0.34"/>
+      <circle cx="622" cy="468" r="2" fill-opacity="0.3"/>
+      <circle cx="704" cy="422" r="2.2" fill-opacity="0.42"/>
+      <circle cx="236" cy="32" r="1.8" fill-opacity="0.26"/>
+      <circle cx="254" cy="226" r="1.7" fill-opacity="0.22"/>
+      <circle cx="618" cy="14" r="2.3" fill-opacity="0.52"/>
+      <circle cx="806" cy="430" r="1.9" fill-opacity="0.36"/>
+      <circle cx="692" cy="94" r="2.2" fill-opacity="0.48"/>
+      <circle cx="584" cy="66" r="2" fill-opacity="0.42"/>
+    </g>
+  </svg>
+</div>
+{% endmacro %}
+
+{# Minimal geometric royal-blue connected network emblem. #}
+{% macro logo(size=40) %}
+<svg class="logo-art" width="{{ size }}" height="{{ size }}" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+  <circle cx="24" cy="24" r="16.5" stroke="#bfdbfe" stroke-width="1.4" stroke-dasharray="3 3"/>
+  <g stroke="#2563eb" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M24 9.5 L36.5 17 L34.5 33 L13.5 33 L11.5 17 Z" stroke-opacity="0.45"/>
+    <path d="M24 24 L24 9.5"/>
+    <path d="M24 24 L36.5 17"/>
+    <path d="M24 24 L34.5 33"/>
+    <path d="M24 24 L13.5 33"/>
+    <path d="M24 24 L11.5 17"/>
+  </g>
+  <circle cx="24" cy="24" r="8.2" stroke="#93c5fd" stroke-width="1.3"/>
+  <circle cx="24" cy="24" r="4.6" fill="#2563eb"/>
+  <circle cx="24" cy="24" r="1.7" fill="#ffffff"/>
+  <circle cx="24" cy="9.5" r="3.2" fill="#0ea5e9"/>
+  <circle cx="36.5" cy="17" r="3.2" fill="#2563eb"/>
+  <circle cx="34.5" cy="33" r="3.2" fill="#1d4ed8"/>
+  <circle cx="13.5" cy="33" r="3.2" fill="#2563eb"/>
+  <circle cx="11.5" cy="17" r="3.2" fill="#0ea5e9"/>
+</svg>
+{% endmacro %}
+
+{# Hero illustration: connected blue knowledge network and synced workspace nodes. #}
+{% macro rocket(id="rk", cls="") %}
+<svg class="art art-rocket {{ cls }}" viewBox="0 0 380 250" fill="none" role="img" aria-label="Connected knowledge network illustration">
+  <defs>
+    <radialGradient id="{{ id }}-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28"/>
+      <stop offset="60%" stop-color="#2563eb" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#2563eb" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="{{ id }}-core" x1="158" y1="90" x2="224" y2="158" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="{{ id }}-link" x1="60" y1="40" x2="320" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#2563eb" stop-opacity="0.65"/>
+    </linearGradient>
+  </defs>
+
+  {# Orbital grid rings #}
+  <circle cx="192" cy="126" r="106" stroke="#93c5fd" stroke-opacity="0.45" stroke-width="1.2" stroke-dasharray="4 6"/>
+  <circle cx="192" cy="126" r="74" stroke="#60a5fa" stroke-opacity="0.38" stroke-width="1.2"/>
+  <circle cx="192" cy="126" r="46" fill="url(#{{ id }}-halo)"/>
+
+  {# Connecting network paths #}
+  <g stroke="url(#{{ id }}-link)" stroke-width="1.8" stroke-linecap="round">
+    <path d="M192 126 L94 64"/>
+    <path d="M192 126 L300 66"/>
+    <path d="M192 126 L86 184"/>
+    <path d="M192 126 L296 186"/>
+    <path d="M94 64 L208 32 L300 66" stroke-opacity="0.45" stroke-dasharray="3 5"/>
+    <path d="M86 184 L192 220 L296 186" stroke-opacity="0.45" stroke-dasharray="3 5"/>
+    <path d="M94 64 L86 184" stroke-opacity="0.3"/>
+    <path d="M300 66 L296 186" stroke-opacity="0.3"/>
+  </g>
+
+  {# Floating document node cards #}
+  <g stroke-width="1.5">
+    {# Top-left document card #}
+    <rect x="44" y="34" width="84" height="58" rx="10" class="fill-paper" stroke="#93c5fd"/>
+    <rect x="56" y="46" width="32" height="5" rx="2.5" fill="#2563eb"/>
+    <rect x="56" y="57" width="58" height="4" rx="2" fill="#bfdbfe"/>
+    <rect x="56" y="66" width="46" height="4" rx="2" fill="#dbeafe"/>
+    <circle cx="114" cy="48" r="3.5" fill="#0ea5e9"/>
+
+    {# Top-right signal card #}
+    <rect x="262" y="36" width="82" height="56" rx="10" class="fill-paper" stroke="#93c5fd"/>
+    <path d="M276 74 L290 62 L303 68 L322 50 L330 56" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="322" cy="50" r="3.2" fill="#0ea5e9"/>
+    <rect x="276" y="46" width="28" height="4" rx="2" fill="#bfdbfe"/>
+
+    {# Bottom-left team note card #}
+    <rect x="38" y="158" width="84" height="54" rx="10" class="fill-paper" stroke="#93c5fd"/>
+    <circle cx="55" cy="176" r="7" fill="#dbeafe" stroke="#2563eb" stroke-width="1.4"/>
+    <rect x="68" y="171" width="40" height="4.5" rx="2.2" fill="#2563eb" fill-opacity="0.8"/>
+    <rect x="68" y="180" width="30" height="3.5" rx="1.7" fill="#bfdbfe"/>
+    <rect x="50" y="194" width="56" height="4" rx="2" fill="#dbeafe"/>
+
+    {# Bottom-right AI sync card #}
+    <rect x="258" y="156" width="86" height="58" rx="10" class="fill-paper" stroke="#93c5fd"/>
+    <rect x="270" y="168" width="38" height="5" rx="2.5" fill="#0ea5e9"/>
+    <rect x="270" y="179" width="60" height="4" rx="2" fill="#bfdbfe"/>
+    <rect x="270" y="188" width="48" height="4" rx="2" fill="#dbeafe"/>
+    <circle cx="328" cy="170" r="4" fill="#2563eb"/>
+    <circle cx="328" cy="170" r="1.5" fill="#ffffff"/>
+  </g>
+
+  {# Central luminous hub #}
+  <circle cx="192" cy="126" r="30" class="fill-paper" stroke="#2563eb" stroke-width="2"/>
+  <circle cx="192" cy="126" r="22" fill="url(#{{ id }}-core)" fill-opacity="0.14"/>
+  <circle cx="192" cy="126" r="13" fill="url(#{{ id }}-core)"/>
+  <circle cx="192" cy="126" r="4.8" fill="#ffffff"/>
+
+  {# Orbital relay nodes #}
+  <circle cx="208" cy="32" r="4.5" fill="#0ea5e9"/>
+  <circle cx="192" cy="220" r="4.5" fill="#2563eb"/>
+  <circle cx="128" cy="126" r="3.5" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+  <circle cx="256" cy="126" r="3.5" fill="#ffffff" stroke="#0ea5e9" stroke-width="2"/>
+  <circle cx="144" cy="64" r="2.6" fill="#60a5fa"/>
+  <circle cx="244" cy="186" r="2.6" fill="#60a5fa"/>
+</svg>
+{% endmacro %}
+
+{# Clean minimal blue workspace archive hub illustration. #}
+{% macro bag(id="bag", cls="") %}
+<svg class="art art-bag {{ cls }}" viewBox="0 0 200 180" fill="none" role="img" aria-label="Shared workspace archive illustration">
+  <circle cx="100" cy="90" r="64" stroke="#dbeafe" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <path d="M40 72 C40 64 46 58 54 58 H84 L94 70 H146 C154 70 160 76 160 84 V136 C160 144 154 150 146 150 H54 C46 150 40 144 40 136 Z" class="fill-paper" stroke="#2563eb" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M40 88 H160" stroke="#bfdbfe" stroke-width="1.6"/>
+  <rect x="60" y="102" width="52" height="6" rx="3" fill="#2563eb" fill-opacity="0.82"/>
+  <rect x="60" y="116" width="76" height="5" rx="2.5" fill="#bfdbfe"/>
+  <rect x="60" y="128" width="44" height="5" rx="2.5" fill="#dbeafe"/>
+  <g stroke="#0ea5e9" stroke-width="1.8" stroke-linecap="round">
+    <path d="M100 56 V32"/>
+    <path d="M100 32 L74 44"/>
+    <path d="M100 32 L128 42"/>
+  </g>
+  <circle cx="100" cy="32" r="5" fill="#0ea5e9"/>
+  <circle cx="74" cy="44" r="3.6" fill="#2563eb"/>
+  <circle cx="128" cy="42" r="3.6" fill="#2563eb"/>
+  <circle cx="144" cy="118" r="4" fill="#0ea5e9"/>
+</svg>
+{% endmacro %}
+
+{# Clean minimal blue geometric signal relay / paper plane illustration. #}
+{% macro plane(id="pl", cls="") %}
+<svg class="art art-plane {{ cls }}" viewBox="0 0 220 150" fill="none" role="img" aria-label="Connected signal relay illustration">
+  <path d="M18 128 C 52 132, 82 110, 74 92 C 66 76, 44 92, 58 104 C 72 116, 98 100, 118 82" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 7"/>
+  <circle cx="24" cy="128" r="3.5" fill="#0ea5e9"/>
+  <circle cx="74" cy="92" r="3" fill="#ffffff" stroke="#2563eb" stroke-width="1.8"/>
+  <g stroke="#2563eb" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M200 26 L106 76 L118 120 Z" class="fill-shade"/>
+    <path d="M106 76 L92 92 L118 120 Z" fill="#dbeafe"/>
+    <path d="M200 26 L54 62 L106 76 Z" class="fill-paper"/>
+    <path d="M200 26 L106 76" stroke="#0ea5e9" stroke-width="2"/>
+  </g>
+  <circle cx="200" cy="26" r="4" fill="#0ea5e9"/>
+  <circle cx="164" cy="108" r="3" fill="#93c5fd"/>
+  <circle cx="182" cy="92" r="2.2" fill="#38bdf8"/>
+</svg>
+{% endmacro %}
+
+{# Clean minimal blue open document / structured dossier illustration. #}
+{% macro notebook(id="nb", cls="") %}
+<svg class="art art-book {{ cls }}" viewBox="0 0 220 150" fill="none" role="img" aria-label="Open workspace document illustration">
+  <rect x="24" y="24" width="84" height="102" rx="10" class="fill-paper" stroke="#2563eb" stroke-width="2"/>
+  <rect x="112" y="24" width="84" height="102" rx="10" class="fill-paper" stroke="#2563eb" stroke-width="2"/>
+  <path d="M108 42 H112 M108 75 H112 M108 108 H112" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round"/>
+  <rect x="38" y="40" width="44" height="6" rx="3" fill="#2563eb"/>
+  <rect x="38" y="56" width="56" height="4.5" rx="2.2" fill="#bfdbfe"/>
+  <rect x="38" y="68" width="50" height="4.5" rx="2.2" fill="#dbeafe"/>
+  <rect x="38" y="80" width="54" height="4.5" rx="2.2" fill="#bfdbfe"/>
+  <rect x="38" y="96" width="32" height="14" rx="5" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.4"/>
+  <circle cx="154" cy="64" r="18" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.6"/>
+  <path d="M144 64 L154 54 L166 64 L154 74 Z" stroke="#0ea5e9" stroke-width="2" fill="#ffffff"/>
+  <circle cx="154" cy="64" r="3.5" fill="#2563eb"/>
+  <rect x="128" y="94" width="52" height="5" rx="2.5" fill="#bfdbfe"/>
+  <rect x="128" y="106" width="38" height="4.5" rx="2.2" fill="#dbeafe"/>
+</svg>
+{% endmacro %}
+
+{# Strategic peak / upward trajectory vector graph with milestone nodes. #}
+{% macro summit(id="sm", cls="") %}
+<svg class="art art-summit {{ cls }}" viewBox="0 0 240 170" fill="none" role="img" aria-label="Strategic milestone trajectory illustration">
+  <defs>
+    <linearGradient id="{{ id }}-fill" x1="120" y1="42" x2="120" y2="152" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.02"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#dbeafe" stroke-width="1.2">
+    <line x1="20" y1="150" x2="220" y2="150"/>
+    <line x1="20" y1="116" x2="220" y2="116" stroke-dasharray="3 5"/>
+    <line x1="20" y1="82" x2="220" y2="82" stroke-dasharray="3 5"/>
+    <line x1="20" y1="48" x2="220" y2="48" stroke-dasharray="3 5"/>
+  </g>
+  <path d="M26 150 L74 114 L112 124 L158 72 L192 44 L214 66 V150 Z" fill="url(#{{ id }}-fill)"/>
+  <path d="M26 150 L74 114 L112 124 L158 72 L192 44" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M192 44 L214 66" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 4"/>
+  <circle cx="192" cy="44" r="14" stroke="#93c5fd" stroke-width="1.4" stroke-dasharray="3 3"/>
+  <circle cx="192" cy="44" r="6" fill="#2563eb"/>
+  <circle cx="192" cy="44" r="2.2" fill="#ffffff"/>
+  <circle cx="158" cy="72" r="4.5" fill="#ffffff" stroke="#0ea5e9" stroke-width="2.2"/>
+  <circle cx="112" cy="124" r="4" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+  <circle cx="74" cy="114" r="4.2" fill="#0ea5e9"/>
+  <circle cx="46" cy="52" r="3" fill="#93c5fd"/>
+  <circle cx="62" cy="36" r="2.2" fill="#0ea5e9"/>
+</svg>
+{% endmacro %}
+
+{# Clean geometric blue/cyan prism & horizon vectors. #}
+{% macro kite(id="kt", cls="") %}
+<svg class="art art-kite {{ cls }}" viewBox="0 0 240 170" fill="none" role="img" aria-label="Geometric prism and direction vector illustration">
+  <circle cx="128" cy="82" r="62" stroke="#dbeafe" stroke-width="1.4" stroke-dasharray="4 5"/>
+  <path d="M30 144 C 72 130, 102 128, 128 118" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 6"/>
+  <g stroke="#2563eb" stroke-width="2.2" stroke-linejoin="round">
+    <path d="M128 22 L84 68 L128 68 Z" fill="#eff6ff"/>
+    <path d="M128 22 L172 68 L128 68 Z" fill="#dbeafe"/>
+    <path d="M84 68 L128 122 L128 68 Z" fill="#bfdbfe"/>
+    <path d="M172 68 L128 122 L128 68 Z" class="fill-paper"/>
+  </g>
+  <path d="M84 68 H172 M128 22 V122" stroke="#0ea5e9" stroke-width="1.5"/>
+  <circle cx="128" cy="68" r="5" fill="#2563eb"/>
+  <circle cx="128" cy="68" r="2" fill="#ffffff"/>
+  <circle cx="128" cy="22" r="4" fill="#0ea5e9"/>
+  <circle cx="52" cy="56" r="3.5" fill="#93c5fd"/>
+  <circle cx="198" cy="46" r="3" fill="#0ea5e9"/>
+  <circle cx="186" cy="126" r="3.2" fill="#60a5fa"/>
+</svg>
+{% endmacro %}
+
+{# Clean 3-pathway branching scenario network diagram. #}
+{% macro signpost(id="sp", cls="") %}
+<svg class="art art-signpost {{ cls }}" viewBox="0 0 240 170" fill="none" role="img" aria-label="Branching scenario pathways illustration">
+  <g stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M38 85 H92"/>
+    <path d="M92 85 C118 85, 118 42, 152 42 H194"/>
+    <path d="M92 85 H194" stroke="#0ea5e9"/>
+    <path d="M92 85 C118 85, 118 128, 152 128 H194" stroke="#60a5fa"/>
+  </g>
+  <rect x="148" y="30" width="58" height="24" rx="8" class="fill-paper" stroke="#2563eb" stroke-width="1.8"/>
+  <rect x="158" y="39" width="32" height="5" rx="2.5" fill="#2563eb"/>
+
+  <rect x="148" y="73" width="58" height="24" rx="8" fill="#eff6ff" stroke="#0ea5e9" stroke-width="1.8"/>
+  <rect x="158" y="82" width="36" height="5" rx="2.5" fill="#0ea5e9"/>
+
+  <rect x="148" y="116" width="58" height="24" rx="8" class="fill-paper" stroke="#93c5fd" stroke-width="1.8"/>
+  <rect x="158" y="125" width="28" height="5" rx="2.5" fill="#60a5fa"/>
+
+  <circle cx="38" cy="85" r="7" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <circle cx="38" cy="85" r="2.8" fill="#2563eb"/>
+  <circle cx="92" cy="85" r="6" fill="#2563eb"/>
+  <circle cx="92" cy="85" r="2.2" fill="#ffffff"/>
+</svg>
+{% endmacro %}
+
+{# Clean curated brief / verified dossier with inspection lens. #}
+{% macro clipboard(id="cb", cls="") %}
+<svg class="art art-clipboard {{ cls }}" viewBox="0 0 240 170" fill="none" role="img" aria-label="Curated dossier and verification illustration">
+  <rect x="54" y="24" width="114" height="126" rx="14" class="fill-paper" stroke="#2563eb" stroke-width="2.2"/>
+  <rect x="86" y="15" width="50" height="18" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <circle cx="111" cy="24" r="2.5" fill="#0ea5e9"/>
+  {# Verified rows #}
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <rect x="70" y="48" width="16" height="16" rx="4" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+    <path d="M74 56 L77 59 L83 52" stroke="#059669" stroke-width="2"/>
+    <rect x="96" y="51" width="54" height="5" rx="2.5" fill="#2563eb" fill-opacity="0.78"/>
+    <rect x="96" y="60" width="38" height="3.8" rx="1.9" fill="#bfdbfe"/>
+
+    <rect x="70" y="78" width="16" height="16" rx="4" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+    <path d="M74 86 L77 89 L83 82" stroke="#059669" stroke-width="2"/>
+    <rect x="96" y="81" width="50" height="5" rx="2.5" fill="#3b82f6" fill-opacity="0.72"/>
+    <rect x="96" y="90" width="32" height="3.8" rx="1.9" fill="#dbeafe"/>
+
+    <rect x="70" y="108" width="16" height="16" rx="4" fill="#eff6ff" stroke="#0ea5e9" stroke-width="1.6"/>
+    <circle cx="78" cy="116" r="3" fill="#0ea5e9"/>
+    <rect x="96" y="111" width="44" height="5" rx="2.5" fill="#60a5fa"/>
+    <rect x="96" y="120" width="28" height="3.8" rx="1.9" fill="#dbeafe"/>
+  </g>
+  {# Inspection lens #}
+  <circle cx="176" cy="112" r="26" fill="#eff6ff" fill-opacity="0.88" stroke="#2563eb" stroke-width="2.6"/>
+  <circle cx="176" cy="112" r="17" stroke="#0ea5e9" stroke-width="1.4" stroke-dasharray="3 3"/>
+  <path d="M195 131 L212 148" stroke="#1d4ed8" stroke-width="5.5" stroke-linecap="round"/>
+  <circle cx="176" cy="112" r="4.5" fill="#0ea5e9"/>
+</svg>
+{% endmacro %}
+
+{# Clean radiant insight core connected to inquiry and dialogue nodes. #}
+{% macro lightbulb(id="lb", cls="") %}
+<svg class="art art-lightbulb {{ cls }}" viewBox="0 0 240 170" fill="none" role="img" aria-label="Insights and inquiry network illustration">
+  <circle cx="120" cy="76" r="46" stroke="#dbeafe" stroke-width="1.4" stroke-dasharray="4 5"/>
+  <g stroke="#0ea5e9" stroke-width="2" stroke-linecap="round">
+    <path d="M120 14 V24"/>
+    <path d="M84 28 L91 35"/>
+    <path d="M156 28 L149 35"/>
+    <path d="M68 64 H78"/>
+    <path d="M162 64 H172"/>
+  </g>
+  <path d="M120 34 C99 34 86 49 86 67 C86 81 94 90 101 98 C105 103 106 108 106 113 H134 C134 108 135 103 139 98 C146 90 154 81 154 67 C154 49 141 34 120 34 Z" fill="#eff6ff" stroke="#2563eb" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M110 96 C110 84 114 75 120 67 C126 75 130 84 130 96" stroke="#0ea5e9" stroke-width="2.2" stroke-linecap="round"/>
+  <rect x="106" y="113" width="28" height="9" rx="3" class="fill-paper" stroke="#2563eb" stroke-width="1.8"/>
+  <rect x="110" y="122" width="20" height="8" rx="3" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+
+  {# Connected dialogue nodes #}
+  <path d="M68 108 H88 M152 108 H172" stroke="#93c5fd" stroke-width="1.8" stroke-dasharray="3 4"/>
+  <rect x="18" y="88" width="52" height="40" rx="10" class="fill-paper" stroke="#2563eb" stroke-width="1.8"/>
+  <rect x="30" y="101" width="28" height="4.5" rx="2.2" fill="#2563eb"/>
+  <rect x="30" y="111" width="20" height="4" rx="2" fill="#bfdbfe"/>
+
+  <rect x="170" y="88" width="52" height="40" rx="10" class="fill-paper" stroke="#0ea5e9" stroke-width="1.8"/>
+  <rect x="182" y="101" width="28" height="4.5" rx="2.2" fill="#0ea5e9"/>
+  <rect x="182" y="111" width="22" height="4" rx="2" fill="#bfdbfe"/>
+</svg>
+{% endmacro %}
+
+{% macro paper_art(name, id) %}{% if name == "summit" %}{{ summit(id) }}{% elif name == "kite" %}{{ kite(id) }}{% elif name == "signpost" %}{{ signpost(id) }}{% elif name == "clipboard" %}{{ clipboard(id) }}{% elif name == "lightbulb" %}{{ lightbulb(id) }}{% else %}{{ notebook(id) }}{% endif %}{% endmacro %}
+
+{# Clean minimal blue geometric accent bar. #}
+{% macro squiggle(cls="") %}<svg class="squiggle {{ cls }}" viewBox="0 0 160 12" preserveAspectRatio="none" fill="none" aria-hidden="true"><line x1="2" y1="6" x2="112" y2="6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><line x1="120" y1="6" x2="142" y2="6" stroke="currentColor" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round"/><circle cx="153" cy="6" r="3" fill="currentColor"/></svg>{% endmacro %}

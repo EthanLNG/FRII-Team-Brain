@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Add a meeting · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+<div class="crumbs"><a href="/meetings">Meetings</a> {{ icon("chevron-right", 14) }} <span>Add a meeting</span></div>
+<div class="page-head"><span class="crayon big violet">{{ icon("mic", 24) }}</span><div><h1>Add a meeting</h1><p>Paste a transcript or notes, or upload the file your recording app made. Keep the language spoken.</p></div></div>
+
+<form class="sheet form-sheet" method="post" action="/meetings/new" enctype="multipart/form-data" data-busy-label="Saving meeting...">
+  {% if error %}<div class="error" role="alert">{{ icon("help", 18) }}{{ error }}</div>{% endif %}
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="form-grid">
+    <div><label for="title">Title</label><input id="title" type="text" name="title" required value="{{ values.title|default('') }}" dir="auto" placeholder="Weekly sync"></div>
+    <div><label for="date">Date</label><input id="date" type="date" name="date" value="{{ values.date or today }}"></div>
+    <div><span class="label-like">Kind</span>
+      <div class="segmented" role="radiogroup" aria-label="Kind">
+        <label><input type="radio" name="kind" value="transcript" {{ 'checked' if values.kind != 'notes' }}><span>{{ icon("mic", 15) }}Transcript</span></label>
+        <label><input type="radio" name="kind" value="notes" {{ 'checked' if values.kind == 'notes' }}><span>{{ icon("edit", 15) }}Notes</span></label>
+      </div>
+    </div>
+  </div>
+
+  <label for="summary">Summary <span class="hint">What was discussed and decided. The meeting page opens on it; the transcript stays folded below.</span></label>
+  <textarea id="summary" name="summary" dir="auto" rows="5" placeholder="What did we discuss? What did we decide? What's next?">{{ values.summary|default('') }}</textarea>
+
+  {% if summary_mode|default('single') == 'dual' %}
+  <label for="mentor_summary">Mentor summary <span class="hint">Optional here. Shown to mentors when this meeting is shared with them.</span></label>
+  <textarea id="mentor_summary" name="mentor_summary" dir="auto" rows="4" placeholder="High-level takeaways for mentors">{{ values.mentor_summary|default('') }}</textarea>
+  {% endif %}
+
+  <span class="label-like">Upload a file <span class="hint">.txt, .md, .vtt or .srt</span></span>
+  <label class="dropzone">
+    <input type="file" name="file" accept=".txt,.md,.vtt,.srt,text/plain">
+    <span class="crayon big blue">{{ icon("upload", 24) }}</span>
+    <span><strong>Drop a file here, or click to choose one</strong><span class="filename small">Subtitle timings are removed for you.</span></span>
+    <span class="scissors" aria-hidden="true">{{ icon("scissors", 18) }}</span>
+  </label>
+
+  <label for="text">Or paste the text</label>
+  <textarea id="text" name="text" class="lined" dir="auto" rows="12" placeholder="Paste the transcript or notes here">{{ values.text|default('') }}</textarea>
+
+  <p class="small muted">Transcripts don't say who is speaking. The brain never guesses who said what; it names a person only when the words themselves do.</p>
+  <button class="btn" type="submit" data-busy-label="Saving meeting...">{{ icon("plus", 18) }}<span class="label">Add to the brain</span></button>
+</form>
+{% endblock %}

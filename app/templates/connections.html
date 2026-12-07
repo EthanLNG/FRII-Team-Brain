@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% import "_outreach.html" as ox with context %}
+{% block title %}Networking · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>Networking</h1>
+    <p>People we can reach: how warm each connection is, whether we've made contact, who on the team knows them, and who they can introduce us to. Click a name to see everything about that person.</p>
+  </div>
+  {% if not member.restricted_mentor %}<div class="actions"><a class="btn" href="#new-connection" data-open-form="new-connection">{{ icon("plus", 18) }}Add a connection</a></div>{% endif %}
+</div>
+
+{% set current_query = (('show=' ~ show if show != 'all' else '') ~ ('&' if show != 'all' and sort != 'warm' and show != 'intros' else '') ~ ('sort=' ~ sort if sort != 'warm' and show != 'intros' else '')) %}
+{% if counts.all %}
+<div class="stat-strip">
+  <div class="stat"><strong>{{ counts.all }}</strong><span>connection{{ "s" if counts.all != 1 }}</span></div>
+  <div class="stat heat-stat onfire"><strong>{{ counts.onfire }}</strong><span>on fire</span></div>
+  <div class="stat heat-stat hot"><strong>{{ counts.hot }}</strong><span>hot</span></div>
+  <div class="stat heat-stat cold"><strong>{{ counts.cold }}</strong><span>cold</span></div>
+  <div class="stat" data-stat="contacted"><strong>{{ counts.contacted }}</strong><span>contacted</span></div>
+  <div class="stat" data-stat="introduced"><strong>{{ counts.introduced }}<small>/{{ counts.intros }}</small></strong><span>introductions made</span></div>
+</div>
+
+<nav class="filter-tabs" aria-label="Which connections">
+  <a class="chip{{ ' on' if show == 'all' }}" href="/connections?sort={{ sort }}">All</a>
+  {% for key, name in heats.items() %}<a class="chip{{ ' on' if show == key }}" href="/connections?show={{ key }}&sort={{ sort }}">{{ name }} <span class="count">{{ counts[key] }}</span></a>{% endfor %}
+  <a class="chip{{ ' on' if show == 'waiting' }}" href="/connections?show=waiting&sort={{ sort }}">Not contacted yet <span class="count" data-waiting-count>{{ counts.waiting }}</span></a>
+  <a class="chip intros-tab{{ ' on' if show == 'intros' }}" href="/connections?show=intros">{{ icon("network", 14) }}Introductions <span class="count">{{ counts.intros }}</span></a>
+</nav>
+{% if show != 'intros' %}
+<nav class="sort-row" aria-label="Sort by">
+  <span class="muted small">Sort by</span>
+  {% for key, name in sorts.items() %}<a class="sort-opt{{ ' on' if sort == key }}" href="/connections?{{ 'show=' ~ show ~ '&' if show != 'all' }}sort={{ key }}"{% if sort == key %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}
+</nav>
+{% endif %}
+{% endif %}
+
+{% if not member.restricted_mentor %}
+<details class="paper new-task" id="new-connection">
+  <summary class="new-task-summary">{{ icon("plus", 18) }}Add a connection</summary>
+  <form method="post" action="/connections/new" class="task-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {{ ox.connection_fields({}, members, heats, intro_names, with_about=True) }}
+    <p class="form-actions"><button class="btn" type="submit">{{ icon("plus", 18) }}Add the connection</button></p>
+  </form>
+</details>
+{% endif %}
+
+{% if show == 'intros' %}
+{# Everyone our connections can introduce us to, least far along first. #}
+{% if intros %}
+<div class="paper table-paper">
+  <div class="table-wrap">
+    <table class="connections-table">
+      <thead><tr><th scope="col">Person</th><th scope="col">Can introduce us</th><th scope="col">Introduction</th></tr></thead>
+      <tbody>
+        {% for x in intros %}
+        <tr id="x-{{ x.via.id }}-{{ x.index }}" class="intro-row {{ x.status }}">
+          <td class="cn-person">
+            <a class="cn-name" href="{{ person_href(x.name) }}" dir="auto">{{ x.name }}</a>
+            {% if x.role %}<span class="role" dir="auto">{{ x.role }}</span>{% endif %}
+            {% if x.about %}<span class="about-snip" dir="auto">{{ x.about|truncate(140) }}</span>{% endif %}
+            {% if x.connection %}<span class="tag small-tag">{{ icon("network", 12) }}Also a connection</span>{% endif %}
+            {% if x.interviewed %}<span class="tag green small-tag">{{ icon("mic", 12) }}Interviewed</span>{% endif %}
+          </td>
+          <td><a href="{{ person_href(x.via.name) }}" dir="auto">{{ x.via.name }}</a> {{ ox.heat_tag(x.via.heat, heats[x.via.heat]) }}</td>
+          <td>{% if member.restricted_mentor %}{{ ox.intro_tag(x.status, intro_names) }}{% else %}{{ ox.intro_buttons(x.via.id, x.name, x.status, intro_names, "/connections?show=intros", preserve_query=True, query=current_query) }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="paper">{{ parts.empty("notebook", "No introductions yet", "When a connection can link us to someone, add them under \"Can link us to\" and they show up here.", compact=True) }}</div>
+{% endif %}
+
+{% elif connections %}
+<div class="paper table-paper">
+  <div class="table-wrap">
+    <table class="connections-table">
+      <thead>
+        <tr><th scope="col">Person</th><th scope="col">Connection</th><th scope="col">Contact</th><th scope="col">Can link us to</th><th scope="col">Knows them</th></tr>
+      </thead>
+      <tbody>
+        {% for c in connections %}
+        <tr id="c-{{ c.id }}" class="heat-row {{ c.heat }}">
+          <td class="cn-person">
+            <a class="cn-name" href="{{ person_href(c.name) }}" dir="auto">{{ c.name }}</a>
+            {% if c.role %}<span class="role" dir="auto">{{ c.role }}</span>{% endif %}
+            {% if c.about %}<span class="about-snip" dir="auto">{{ c.about|truncate(140) }}</span>{% endif %}
+            {% if c.interviewed %}<span class="tag green small-tag">{{ icon("mic", 12) }}Interviewed</span>{% endif %}
+          </td>
+          <td>{{ ox.heat_tag(c.heat, c.heat_name) }}</td>
+          <td>
+            {% if not member.restricted_mentor %}
+            <form method="post" action="/connections/act" class="t-inline" data-preserve-query="1">{{ ox.hidden(c.id, "/connections" ~ ("?" ~ current_query if current_query else "") ~ "#c-" ~ c.id) }}<input type="hidden" name="action" value="contacted"><input type="hidden" name="query" value="{{ current_query }}">
+              <button class="chip contact-toggle{{ ' on' if c.contacted }}" aria-pressed="{{ 'true' if c.contacted else 'false' }}" data-label-on="Contacted" data-label-off="Not yet" title="{{ 'Mark as not contacted' if c.contacted else 'Mark as contacted' }}">{% if c.contacted %}{{ icon("check", 14) }}Contacted{% else %}{{ icon("circle", 14) }}Not yet{% endif %}</button>
+            </form>
+            {% else %}
+            <span class="chip contact-toggle{{ ' on' if c.contacted }}">{{ "Contacted" if c.contacted else "Not yet" }}</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if c.links %}
+            <ol class="link-list">{% for l in c.links %}<li><a href="{{ person_href(l.name) }}" dir="auto">{{ l.name }}</a>{{ ox.intro_tag(l.status, intro_names) }}{% if l.role %}<span class="role" dir="auto">{{ l.role }}</span>{% endif %}{% if l.about %}<span class="about-snip" dir="auto">{{ l.about|truncate(90) }}</span>{% endif %}</li>{% endfor %}</ol>
+            {% else %}<span class="muted small">-</span>{% endif %}
+          </td>
+          <td>{% if c.known_people %}{{ ox.team_line(c.known_people) }}{% else %}<span class="muted small">-</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% elif counts.all %}
+<div class="paper">{{ parts.empty("notebook", "No connections match", "Try another filter.", compact=True) }}</div>
+{% else %}
+<div class="paper">{{ parts.empty("bag", "No connections yet", "The team has not added any connections yet." if member.restricted_mentor else "Add someone we can reach: their job title, how warm the connection is, and up to three people they can introduce us to.", "#new-connection" if not member.restricted_mentor else None, "Add a connection") }}</div>
+{% endif %}
+{% endblock %}

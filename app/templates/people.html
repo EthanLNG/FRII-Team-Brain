@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% block title %}People · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>People</h1>
+    <p>Each teammate has a folder for notes, drafts and current work. Everyone can read every folder. Only its owner can change it, through their own AI.</p>
+  </div>
+</div>
+<div class="nametags big">
+  {% for p in people %}{{ parts.nametag(p, big=True) }}{% endfor %}
+</div>
+{% endblock %}

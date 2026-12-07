@@ -1,0 +1,65 @@
+{
+  "name": "Team Brain",
+  "tagline": "Shared Team Workspace",
+  "mission": "Our shared knowledge bank for plans, research, meetings, and team memory.",
+  "approvals_needed": 3,
+  "papers": [
+    {
+      "path": "thesis.md",
+      "nav": "Thesis",
+      "icon": "book",
+      "kicker": "Core plan",
+      "about": "Our core mission, the problem we are tackling, and the central plan guiding every decision.",
+      "colour": "blue",
+      "art": "summit"
+    },
+    {
+      "path": "strategy.md",
+      "nav": "Strategy",
+      "icon": "compass",
+      "kicker": "How we get there",
+      "about": "Priorities, roadmap phases, milestones, key trade-offs, and risks.",
+      "colour": "cyan",
+      "art": "kite"
+    },
+    {
+      "path": "hypotheses.md",
+      "nav": "Hypotheses",
+      "icon": "bulb",
+      "kicker": "What we are testing",
+      "about": "Testable assumptions our plan stands on, updated as interviews and evidence come in.",
+      "colour": "indigo",
+      "art": "lightbulb",
+      "draft": true
+    },
+    {
+      "path": "evidence-log.md",
+      "nav": "Evidence log",
+      "icon": "check-circle",
+      "kicker": "Research receipts",
+      "about": "Verified facts, citations, and confidence ratings backing up our documents.",
+      "colour": "slate",
+      "art": "clipboard",
+      "optional": true
+    }
+  ],
+  "interview_groups": [
+    "Users",
+    "Customers",
+    "Experts",
+    "Partners",
+    "Decision makers",
+    "Researchers",
+    "Other"
+  ],
+  "interview_purpose": "Hearing honest, unbiased perspectives first, building a warm network, and testing our core assumptions with real evidence.",
+  "interview_guides": [
+    {
+      "path": "hypotheses.md",
+      "kicker": "What we are testing",
+      "about": "Core assumptions we test through interviews and evidence.",
+      "colour": "indigo",
+      "art": "lightbulb"
+    }
+  ]
+}

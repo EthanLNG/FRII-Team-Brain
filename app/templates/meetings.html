@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% block title %}{{ "Meeting summaries" if member.restricted_mentor else "Meetings" }} · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    {% if member.restricted_mentor %}
+    <h1>Meeting summaries</h1>
+    <p>Meeting summaries shared with mentors, newest first.</p>
+    {% else %}
+    <h1>Meetings</h1>
+    <p>Every meeting's transcript or notes, newest first. Transcripts don't say who is speaking, so the brain never guesses who said what.</p>
+    {% endif %}
+  </div>
+  {% if not member.restricted_mentor %}
+  <div class="actions"><a class="btn" href="/meetings/new">{{ icon("plus", 18) }}Add a meeting</a></div>
+  {% endif %}
+</div>
+{% if meetings %}
+<div class="cards-auto">{% for m in meetings %}{{ parts.meeting_card(m, admin=member.admin, csrf=csrf, back="/meetings", restricted_mentor=member.restricted_mentor) }}{% endfor %}</div>
+{% elif member.restricted_mentor %}
+<div class="paper">{{ parts.empty("bag", "No meeting summaries shared yet", "When the team shares a meeting summary with mentors, it will appear here.") }}</div>
+{% else %}
+<div class="paper">{{ parts.empty("bag", "No meetings yet", "Paste a transcript or upload a .txt, .md, .vtt or .srt file. Ask your AI to add one, or use the button.", "/meetings/new", "Add the first meeting") }}</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,189 @@
+{# Pieces of the Interviews, Networking and person pages. Every action is a plain form, so all of them work without JavaScript. #}
+
+{% macro hidden(id, back) %}
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ id }}"><input type="hidden" name="back" value="{{ back }}">
+{% endmacro %}
+
+{# Teammates as checkbox chips. #}
+{% macro team_chips(members, chosen=[], field="team", label="Who on the team") %}
+<input type="hidden" name="{{ field }}-set" value="1">
+<div class="for-chips" role="group" aria-label="{{ label }}">
+  {% for m in members %}
+  <label class="for-chip"><input type="checkbox" name="{{ field }}" value="{{ m.slug }}"{{ ' checked' if m.slug in chosen }}><span>{{ avatar(m.name, "sm") }}{{ m.name.split()[0] }}{% if m.mentor %} <small>(mentor)</small>{% endif %}</span></label>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{# Rows of full name and job title, and with `statuses`, how far the introduction has got.
+   At least `rows` rows show; "Add another" adds more, up to `max`. #}
+{% macro people_rows(people, field, rows=1, max=12, first_required=False, name_hint="Full name", role_hint="Job title or position", add_text="Add another person", statuses=None) %}
+<div class="person-rows{{ ' with-status' if statuses }}" data-max="{{ max }}">
+  {% set shown = people|list %}
+  {% for n in range([rows, shown|length]|max) %}
+  {% set p = shown[n] if n < shown|length else {} %}
+  <div class="person-row">
+    <input type="text" name="{{ field }}_name" dir="auto" maxlength="120" placeholder="{{ name_hint }}" aria-label="{{ name_hint }}" value="{{ p.name or '' }}"{{ ' required' if first_required and n == 0 }}>
+    <input type="text" name="{{ field }}_role" dir="auto" maxlength="200" placeholder="{{ role_hint }}" aria-label="{{ role_hint }}" value="{{ p.role or '' }}"{{ ' required' if first_required and n == 0 }}>
+    {% if statuses %}
+    <select name="{{ field }}_status" aria-label="Introduction">{% for key, name in statuses.items() %}<option value="{{ key }}"{{ ' selected' if (p.status or 'notasked') == key }}>{{ name }}</option>{% endfor %}</select>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% if max > ([rows, shown|length]|max) %}<button type="button" class="chip add-row" data-add-row>{{ icon("plus", 14) }}{{ add_text }}</button>{% endif %}
+</div>
+{% endmacro %}
+
+{# How warm a connection is. #}
+{% macro heat_tag(heat, name) %}
+<span class="tag heat {{ heat }}">{{ icon({"onfire": "flame", "hot": "sun", "cold": "snowflake"}[heat], 13) }}{{ name }}</span>
+{% endmacro %}
+
+{% macro heat_choice(heats, chosen="cold") %}
+<div class="segmented heat-choice" role="radiogroup" aria-label="How warm is the connection">
+  {% for key, name in heats.items() %}
+  <label><input type="radio" name="heat" value="{{ key }}"{{ ' checked' if key == chosen }}><span class="heat-opt {{ key }}">{{ icon({"onfire": "flame", "hot": "sun", "cold": "snowflake"}[key], 15) }}{{ name }}</span></label>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro contacted_choice(value=False) %}
+<input type="hidden" name="contacted-set" value="1">
+<div class="segmented" role="radiogroup" aria-label="Have we made contact">
+  <label><input type="radio" name="contacted" value="0"{{ ' checked' if not value }}><span>Not yet</span></label>
+  <label><input type="radio" name="contacted" value="1"{{ ' checked' if value }}><span>{{ icon("check", 15) }}Contacted</span></label>
+</div>
+{% endmacro %}
+
+{# How far an introduction has got, as a tag. #}
+{% macro intro_tag(status, names) %}
+<span class="tag intro {{ status }}">{{ names[status] }}</span>
+{% endmacro %}
+
+{# Move an introduction along: one button per stage, the current one pressed. #}
+{% macro intro_buttons(connection_id, name, status, names, back, preserve_query=False, query="") %}
+<form method="post" action="/connections/act" class="intro-steps" aria-label="Introduction to {{ name }}"{% if preserve_query %} data-preserve-query="1"{% endif %}>
+  {{ hidden(connection_id, back) }}<input type="hidden" name="action" value="intro"><input type="hidden" name="name" value="{{ name }}">{% if preserve_query %}<input type="hidden" name="query" value="{{ query }}">{% endif %}
+  {% for key, label in names.items() %}
+  <button class="intro-step {{ key }}{{ ' on' if status == key }}" name="status" value="{{ key }}"{{ ' disabled aria-current=true' if status == key }}>{{ label }}</button>
+  {% endfor %}
+</form>
+{% endmacro %}
+
+{# Who on the team, as small avatars with names. #}
+{% macro team_line(people) %}
+<span class="team-line">{% for p in people %}<span class="team-person" title="{{ p.name }}">{{ avatar(p.name, "sm") }}<span>{{ p.name.split()[0] }}</span></span>{% else %}<span class="muted small">Nobody named</span>{% endfor %}</span>
+{% endmacro %}
+
+{# Who we interviewed, the date and who on the team was there. On the list, the whole card opens the
+   interview; on the interview's page, each name opens that person's page. #}
+{% macro interview_head(i, on_page=False) %}
+{% set dp = i.date|day_parts %}
+<header class="iv-head">
+  <span class="date-stamp" aria-hidden="true"><span class="m">{{ dp.month }}</span><span class="d">{{ dp.day }}</span></span>
+  <div class="grow">
+    {% if not on_page %}<a class="card-link" href="/interviews/{{ i.id }}"><span class="sr-only">Open the interview with {{ i.names }}</span></a>{% endif %}
+    <ul class="interviewees">
+      {% for p in i.interviewees %}
+      <li><strong dir="auto">{% if on_page %}<a href="{{ person_href(p.name, i.id) }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</strong>{% if p.role %}<span class="role" dir="auto">{{ p.role }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    <div class="iv-meta">
+      <span>{{ i.date|nice_date }}</span>
+      {% if i.group %}<span class="tag violet">{{ i.group }}</span>{% endif %}
+      <span class="iv-team">{{ icon("users", 14) }}{{ team_line(i.team_people) }}</span>
+    </div>
+  </div>
+  {% if not on_page %}<span class="btn ghost small iv-open" aria-hidden="true">Open {{ icon("arrow-right", 15) }}</span>{% endif %}
+</header>
+{% endmacro %}
+
+{# An interview on the list: who, the summary, and what we learned. The whole card opens it. #}
+{% macro interview_card(i) %}
+<article class="paper interview-card clickable" id="i-{{ i.id }}">
+  {{ interview_head(i) }}
+  {% if i.summary %}<div class="iv-summary clamp" dir="auto">{{ md(i.summary) }}</div>{% else %}<p class="muted small iv-nosummary">No summary yet.</p>{% endif %}
+  {% if i.insights %}
+  <div class="iv-insights">
+    <div class="label-like">{{ icon("bulb", 16) }}Insights</div>
+    <ul class="bullets">{% for x in i.insights[:3] %}<li dir="auto">{{ md_inline(x) }}</li>{% endfor %}</ul>
+    {% if i.insights|length > 3 %}<p class="muted small">+{{ i.insights|length - 3 }} more</p>{% endif %}
+  </div>
+  {% endif %}
+  {% if i.link %}<p class="small muted iv-link">{{ icon("mic", 14) }}Has a transcript</p>{% endif %}
+</article>
+{% endmacro %}
+
+{# An interview in a person's page: when, the group, and the summary. #}
+{% macro interview_row(i) %}
+<a class="iv-row" href="/interviews/{{ i.id }}">
+  <span class="iv-row-head"><strong>{{ i.date|nice_date }}</strong>{% if i.group %} <span class="tag violet">{{ i.group }}</span>{% endif %}
+    <span class="muted small">with {{ i.team_people|map(attribute="name")|map("truncate", 40)|join(", ") or "nobody named" }}</span></span>
+  {% if i.summary %}<span class="iv-row-summary" dir="auto">{{ i.summary|truncate(220) }}</span>{% endif %}
+</a>
+{% endmacro %}
+
+{# The fields of the interview form, empty or filled. The summary comes first: it matters most. #}
+{% macro interview_fields(i, members, groups, today) %}
+{% set k = i.id or 'new' %}
+<div class="form-row-2">
+  <div><label for="iv-date-{{ k }}">Date</label><input type="date" id="iv-date-{{ k }}" name="date" required value="{{ i.date or today }}"></div>
+  <div><label for="iv-group-{{ k }}">Group <span class="hint">Who they speak for</span></label>
+    <select id="iv-group-{{ k }}" name="group"><option value="">-</option>{% for g in groups %}<option{{ ' selected' if i.group == g }}>{{ g }}</option>{% endfor %}</select></div>
+</div>
+<div class="label-like">People interviewed <span class="hint">Full name and job title or position</span></div>
+{{ people_rows(i.interviewees or [], "person", rows=1, first_required=True) }}
+<div class="label-like">Who on the team was there</div>
+{{ team_chips(members, i.team or []) }}
+<label for="iv-summary-{{ k }}">Summary <span class="hint">What was said and what it means for the plan, in a few lines</span></label>
+<textarea id="iv-summary-{{ k }}" name="summary" dir="auto" data-mentions placeholder="What did we learn? What surprised us?">{{ i.summary or '' }}</textarea>
+<label for="iv-insights-{{ k }}">Insights <span class="hint">One per line</span></label>
+<textarea id="iv-insights-{{ k }}" name="insights" dir="auto" class="lined" placeholder="One insight per line">{{ (i.insights or [])|join("\n") }}</textarea>
+<div class="label-like">Transcript <span class="hint">Optional. Paste it or upload a .txt, .md, .vtt or .srt file. It's kept with the interview, apart from the team's meetings.{% if i.link %} A new one replaces the link below.{% endif %}</span></div>
+<textarea name="transcript" dir="auto" class="transcript-input" aria-label="Paste the transcript" placeholder="Paste the transcript here"></textarea>
+<input type="file" name="transcript_file" accept=".txt,.md,.vtt,.srt,text/plain,text/markdown" aria-label="Upload the transcript" class="file-input">
+<label for="iv-link-{{ k }}">Or link one <span class="hint">A page in the brain, such as meetings/2026-12-01-interview.md, or a web address</span></label>
+<input type="text" id="iv-link-{{ k }}" name="link" dir="auto" maxlength="500" value="{{ i.link or '' }}">
+{% endmacro %}
+
+{# The fields of the connection form, empty or filled. #}
+{% macro connection_fields(c, members, heats, intro_names, with_about=False) %}
+{% set k = c.id or 'new' %}
+<div class="form-row-2">
+  <div><label for="cn-name-{{ k }}">Full name</label><input type="text" id="cn-name-{{ k }}" name="name" dir="auto" required maxlength="120" value="{{ c.name or '' }}"></div>
+  <div><label for="cn-role-{{ k }}">Job title or position</label><input type="text" id="cn-role-{{ k }}" name="role" dir="auto" maxlength="200" value="{{ c.role or '' }}" placeholder="VP of Operations, Partner Organization"></div>
+</div>
+<div class="form-row-2">
+  <div><div class="label-like">How warm</div>{{ heat_choice(heats, c.heat or "hot") }}</div>
+  <div><div class="label-like">Made contact?</div>{{ contacted_choice(c.contacted) }}</div>
+</div>
+<div class="label-like">Who on the team knows them <span class="hint">Optional</span></div>
+{{ team_chips(members, c.known_by or [], "known_by", "Who knows them") }}
+<div class="label-like">Can link us to <span class="hint">Up to 3 people, and how far each introduction has got</span></div>
+{{ people_rows(c.links or [], "link", rows=3, max=3, add_text="Add another", statuses=intro_names) }}
+{% if with_about %}
+<label for="cn-about-{{ k }}">Description &amp; why they matter <span class="hint">Optional. Anyone on the team can change it later, on their page.</span></label>
+<textarea id="cn-about-{{ k }}" name="about" dir="auto" data-mentions placeholder="Who they are, and why they matter to the plan."></textarea>
+{% endif %}
+{% endmacro %}
+
+{# Who a person is and why they matter: one text the whole team shares. Click, change it, save. #}
+{% macro about_box(name, about, back, can_edit) %}
+<section class="about-box" aria-label="Description and why they matter">
+  <div class="task-section-label">Description &amp; why they matter</div>
+  {% if can_edit %}
+  <form method="post" action="/connections/act" class="about-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value=""><input type="hidden" name="back" value="{{ back }}">
+    <input type="hidden" name="action" value="about"><input type="hidden" name="name" value="{{ name }}">
+    <textarea name="about" dir="auto" class="about-text" data-mentions maxlength="5000" aria-label="Description and why {{ name }} matters"
+      placeholder="Click to write who {{ name.split()[0] }} is and why they matter to the plan.">{{ about.text if about else '' }}</textarea>
+    <p class="about-actions">
+      <button class="btn small" type="submit">{{ icon("check", 16) }}Save changes</button>
+      <span class="inline-saved" hidden aria-live="polite"></span>
+      {% if about %}<span class="muted small">Last changed by {{ about.by }} · {{ about.at|ago }}</span>{% endif %}
+    </p>
+  </form>
+  {% elif about %}
+  <div class="iv-summary" dir="auto">{{ md(about.text) }}</div>
+  {% else %}<p class="muted small">Nothing written yet.</p>{% endif %}
+</section>
+{% endmacro %}

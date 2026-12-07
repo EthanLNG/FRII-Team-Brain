@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% import "_tasks.html" as tk with context %}
+{% block title %}{{ t.title }} · Tasks · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+<div class="crumbs"><a href="/tasks">Tasks</a> {{ icon("chevron-right", 14) }} <span dir="auto">{{ t.title }}</span></div>
+
+{# The whole task. On the board it opens in a pop-up; this page is the same, for a link or without JavaScript. #}
+<article class="paper task-sheet {{ t.status }}" id="task-{{ t.id }}" data-id="{{ t.id }}">
+  <header class="task-sheet-head">
+    <span class="tag status-tag {{ t.status }}">{{ t.status_name }}</span>
+    {% if t.due %}<span class="due {{ t.due_state }}">{{ icon("calendar", 14) }}{{ t.due_label }}</span>{% endif %}
+    <span class="muted small">Added by {{ t.by }} · {{ t.at|ago }}</span>
+    <button type="button" class="btn small task-close">{{ icon("check", 16) }}Done</button>
+  </header>
+
+  <section class="task-main">
+    <h1 class="task-heading" dir="auto">{{ t.title }}</h1>
+    <p class="task-facts">
+      <span>{{ icon("users", 15) }}For {{ t.for_names }}</span>
+      {% if t.where %}<span>{{ icon("flag", 15) }}Agreed: {{ t.where }}</span>{% endif %}
+    </p>
+    {% if t.notes %}<div class="prose task-notes-full" dir="auto">{{ md(t.notes) }}</div>{% else %}<p class="muted small task-notes-empty">No notes.</p>{% endif %}
+  </section>
+
+  {% if t.can_move %}
+  <form method="post" action="/tasks/act" class="task-move" aria-label="Move the task">
+    {{ tk.hidden(t, "task") }}<input type="hidden" name="action" value="move">
+    {% for key, name in [("todo", "To do"), ("doing", "In progress"), ("done", "Done")] %}
+    <button class="move-btn {{ key }}{{ ' on' if t.status == key }}" name="status" value="{{ key }}"{{ ' disabled aria-current=true' if t.status == key }}>{{ name }}</button>
+    {% endfor %}
+    {% if t.status != "canceled" %}<button class="move-btn canceled" name="status" value="canceled" title="Nobody needs to do it any more">{{ icon("x", 14) }}Cancel task</button>
+    {% else %}<button class="move-btn on canceled" disabled>Canceled</button>{% endif %}
+  </form>
+  {% endif %}
+
+  {% if t.shared and t.parts_total %}
+  <section class="task-parts" data-done="{{ t.parts_done }}" data-total="{{ t.parts_total }}">
+    <div class="task-section-label">Everyone's part <span>{{ t.parts_done }} of {{ t.parts_total }} done</span></div>
+    <ul class="parts">
+      {% for p in t.people %}<li class="{{ 'done' if p.done }}" data-slug="{{ p.slug }}">{{ avatar(p.name, "sm") }}<span>{{ p.name }}</span><span class="part-state">{% if p.done %}{{ icon("check", 14) }}Done{% else %}Not yet{% endif %}</span></li>{% endfor %}
+    </ul>
+    {% if t.can_part %}
+    <form method="post" action="/tasks/act">{{ tk.hidden(t, "task") }}<input type="hidden" name="action" value="part">
+      <button class="btn small{{ ' ghost' if t.my_part_done }}">{{ icon("check", 16) }}{{ "Take back my part" if t.my_part_done else "Mark my part done" }}</button>
+    </form>
+    {% endif %}
+  </section>
+  {% elif t.can_take %}
+  <form method="post" action="/tasks/act" class="task-take">{{ tk.hidden(t, "task") }}<input type="hidden" name="action" value="take">
+    <button class="btn small ghost">{{ icon("plus", 16) }}Take it</button>
+  </form>
+  {% endif %}
+
+
+  {% if t.can_edit %}
+  <details class="task-edit-box">
+    <summary class="chip">{{ icon("edit", 15) }}Edit the task</summary>
+    <form method="post" action="/tasks/act" class="task-form task-edit">
+      {{ tk.hidden(t, "task") }}<input type="hidden" name="action" value="edit">
+      <input type="text" name="title" class="task-title-input" dir="auto" required maxlength="200" value="{{ t.title }}" aria-label="The task">
+      <div class="task-form-row">
+        <div><div class="label-like">Who it's for</div>{{ tk.for_chips(members, t["for"], t.id) }}</div>
+        <div class="task-form-small"><label for="due-{{ t.id }}">Due</label><input type="date" id="due-{{ t.id }}" name="due" value="{{ t.due or '' }}"></div>
+      </div>
+      <label for="notes-{{ t.id }}">Notes <span class="hint">@Name mentions a teammate</span></label>
+      <textarea id="notes-{{ t.id }}" name="notes" dir="auto" data-mentions placeholder="What done looks like, links, who to ask.">{{ t.notes }}</textarea>
+      <label for="where-{{ t.id }}">Where it was agreed</label>
+      <input type="text" id="where-{{ t.id }}" name="where" dir="auto" maxlength="300" value="{{ t.where or '' }}" placeholder="Team meeting, 12 Nov">
+      <p class="form-actions"><button class="btn small" type="submit">{{ icon("check", 16) }}Save changes</button></p>
+    </form>
+  </details>
+  {% endif %}
+
+  <section class="task-talk">
+    <div class="task-section-label">Comments <span data-comment-count>{{ t.comments|length }}</span></div>
+    <ol class="t-events">
+      {% for c in t.comments %}
+      <li class="t-event">{{ avatar(c.by, "sm") }}<div class="grow"><div class="t-event-head"><strong>{{ c.by }}</strong>{% if c.via != "the website" %} <span class="via">via {{ c.via }}</span>{% endif %}<span class="when">{{ c.at|ago }}</span></div><div class="prose t-text" dir="auto">{{ md(c.text) }}</div></div></li>
+      {% else %}
+      <li class="muted small task-comments-empty">No comments yet.</li>
+      {% endfor %}
+    </ol>
+    <form method="post" action="/tasks/act" class="t-form">{{ tk.hidden(t, "task") }}<input type="hidden" name="action" value="comment">
+      <textarea name="text" dir="auto" required data-mentions placeholder="Comment, ask, or @mention someone…" aria-label="Your comment"></textarea>
+      <button class="btn small" type="submit">{{ icon("send", 16) }}Comment</button>
+    </form>
+  </section>
+
+  <details class="task-activity">
+    <summary>{{ icon("history", 14) }}Activity</summary>
+    <ol>
+      {% for a in t.activity|reverse %}
+      <li><strong>{{ a.by }}</strong>
+        {% if a.type == "created" %}added the task
+        {% elif a.type == "moved" %}moved it to {{ {"todo": "To do", "doing": "In progress", "done": "Done", "canceled": "Canceled"}[a.to] }}{% if a.auto %} (everyone had done their part){% endif %}
+        {% elif a.type == "assigned" %}changed who it's for
+        {% elif a.type == "part-done" %}did their part
+        {% elif a.type == "part-undone" %}took back their part
+        {% elif a.type == "edited" %}{{ a.what }}
+        {% endif %}
+        <span class="muted">· {{ a.at|ago }}{% if a.via and a.via != "the website" %} · via {{ a.via }}{% endif %}</span></li>
+      {% endfor %}
+    </ol>
+  </details>
+</article>
+{% endblock %}

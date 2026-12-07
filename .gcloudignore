@@ -1,0 +1,10 @@
+.git/
+.venv/
+tests/
+__pycache__/
+*.pyc
+.pytest_cache/
+uv.lock
+pyproject.toml
+README.md
+budget-guard/

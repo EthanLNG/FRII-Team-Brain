@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% block title %}Admin settings · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>Admin settings</h1>
+    <p>Control how AI agents summarize meetings, which meetings are shared with mentors, and each mentor's one-time access code.</p>
+  </div>
+  <div class="actions">
+    <a class="btn ghost small" href="/mentor-materials">{{ icon("sparkles", 16) }}<span>Open Mentor materials{% if materials_count %} ({{ materials_count }}){% endif %}</span></a>
+  </div>
+</div>
+
+{% if notice %}
+<div class="mentor-banner" role="status">
+  {{ icon("check-circle", 20) }}
+  <div><strong>Updated:</strong> {{ notice }}</div>
+</div>
+{% endif %}
+
+<div class="settings-stack">
+  <section class="settings-card" id="summary-mode">
+    <div class="settings-card-head">
+      <span class="crayon violet">{{ icon("sparkles", 20) }}</span>
+      <h2>Meeting summaries by AI agents</h2>
+    </div>
+    <p class="muted">Choose whether AI agents write one team summary per meeting or a second dedicated summary for mentors.</p>
+    {% set is_dual = brain_settings.meeting_summary_mode == 'dual' %}
+    <form method="post" action="/settings/summary-mode" data-autosubmit="1">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="mode-picker">
+        <label class="mode-option{{ ' on' if not is_dual }}">
+          <input type="radio" name="mode" value="single"{{ ' checked' if not is_dual }}>
+          <strong>Group summary only</strong>
+          <small>Each AI agent writes one summary for the team. When you share a meeting with mentors, they see that summary (never the raw transcript).</small>
+        </label>
+        <label class="mode-option{{ ' on' if is_dual }}">
+          <input type="radio" name="mode" value="dual"{{ ' checked' if is_dual }}>
+          <strong>Two summaries (group + mentors)</strong>
+          <small>Each AI agent writes two summaries for every meeting: a detailed summary for the team, and a dedicated summary tailored for mentors.</small>
+        </label>
+      </div>
+      <div class="setting-row-actions">
+        <button type="submit" class="btn small">{{ icon("check", 16) }}<span class="label">Save mode</span></button>
+        <span class="inline-saved" hidden aria-live="polite"></span>
+      </div>
+    </form>
+  </section>
+
+  <section class="settings-card" id="meeting-visibility">
+    <div class="settings-card-head">
+      <span class="crayon green">{{ icon("eye", 20) }}</span>
+      <h2>Meeting visibility for mentors</h2>
+    </div>
+    <p class="muted">New meetings are visible only to the team by default. Turn on visibility below (or directly on any meeting page) to share a meeting's summary with mentors. Mentors never see raw meeting transcripts unless given full access.</p>
+    {% if meetings %}
+    <div class="table-wrap">
+      <table class="mentor-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Meeting</th>
+            <th>Summary</th>
+            <th>Visibility</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in meetings %}
+          <tr>
+            <td class="small muted">{{ m.date|nice_date if m.date else "No date" }}</td>
+            <td>
+              <a href="/page/{{ quote(m.path) }}" dir="auto"><strong>{{ m.title }}</strong></a>
+              {% if m.added_by %}<div class="small muted">Added by {{ m.added_by }}</div>{% endif %}
+            </td>
+            <td>
+              {% if m.has_mentor_summary %}
+              <span class="tag green">{{ icon("check-circle", 13) }}Mentor summary ready</span>
+              {% elif m.has_summary %}
+              <span class="tag blue">{{ icon("file", 13) }}Group summary</span>
+              {% else %}
+              <span class="tag">{{ icon("clock", 13) }}No summary yet</span>
+              {% endif %}
+            </td>
+            <td>
+              <form method="post" action="/settings/meeting-visibility" class="vis-form">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="hidden" name="path" value="{{ m.path }}">
+                <input type="hidden" name="back" value="/settings">
+                <input type="hidden" name="visible" value="{{ '0' if m.mentor_visible else '1' }}">
+                <button type="submit" class="vis-toggle{{ ' on' if m.mentor_visible }}" aria-pressed="{{ 'true' if m.mentor_visible else 'false' }}" data-label-on="Visible to mentors" data-label-off="Team only">{{ icon("eye", 15) }}<span class="label">{{ "Visible to mentors" if m.mentor_visible else "Team only" }}</span></button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {{ parts.empty("bag", "No meetings yet", "Meetings added to the brain will show up here so you can decide which summaries mentors can read.", "/meetings/new", "Add a meeting", compact=True) }}
+    {% endif %}
+  </section>
+
+  <section class="settings-card" id="mentors">
+    <div class="settings-card-head">
+      <span class="crayon orange">{{ icon("key", 20) }}</span>
+      <h2>Mentors &amp; one-time access codes</h2>
+    </div>
+    <div class="mentor-code-box">
+      <p class="mentor-code-warn">{{ icon("shield", 16) }}<span>Each mentor code is one-time use. Once the mentor connects their AI agent, the code is automatically burned and disabled while their AI stays connected via OAuth. You can generate a fresh one-time code anytime, or revoke all access to immediately disconnect their browser and AI.</span></p>
+    </div>
+
+    <form method="post" action="/settings/mentors/add" data-busy-label="Adding mentor...">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="form-row-2">
+        <div>
+          <label for="mentor-name">Add a mentor</label>
+          <input id="mentor-name" type="text" name="name" required maxlength="80" placeholder="Full name" dir="auto">
+        </div>
+        <div>
+          <label for="mentor-note">Note <span class="hint">optional</span></label>
+          <input id="mentor-note" type="text" name="note" maxlength="200" placeholder="Short note, e.g. Strategy advisor" dir="auto">
+        </div>
+      </div>
+      <div class="form-actions setting-row-actions">
+        <label class="for-chip everyone"><input type="checkbox" name="full_access" value="1"><span>{{ icon("shield", 14) }}Give full access (like a team member)</span></label>
+        <button type="submit" class="btn small" data-busy-label="Adding mentor...">{{ icon("user-plus", 16) }}<span class="label">Add mentor &amp; create code</span></button>
+      </div>
+    </form>
+
+    <div class="section">
+      {% if mentors %}
+      <div class="settings-stack">
+        {% for m in mentors %}
+        <article class="mentor-card" id="mentor-{{ m.slug }}">
+          <div class="setting-row">
+            <div class="setting-row-actions">
+              {{ avatar(m.name) }}
+              <div class="setting-row-main">
+                <strong dir="auto">{{ m.name }}</strong>
+                {% if m.note %}<small dir="auto">{{ m.note }}</small>{% endif %}
+              </div>
+            </div>
+            <div class="setting-row-actions">
+              {% if m.status == 'unused' %}
+              <span class="tag blue">Unused one-time code</span>
+              {% elif m.status == 'web_only' %}
+              <span class="tag amber">Signed in on web · waiting for AI</span>
+              {% elif m.status == 'used' %}
+              <span class="tag green">Code used · AI connected</span>
+              {% else %}
+              <span class="tag">No active access</span>
+              {% endif %}
+              <span class="tag{{ ' blue' if m.source == 'env' else '' }}">{{ "From TEAM_JSON" if m.source == "env" else "Settings mentor" }}</span>
+              {% if m.has_email %}<span class="tag green">Google sign-in</span>{% endif %}
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-row-main">
+              <strong>Access level</strong>
+              <small>Simplified: main papers, mentor materials, shared meeting summaries, interviews, and networking. Full access: everything in the brain, like a team member.</small>
+            </div>
+            <div class="setting-row-actions">
+              <form method="post" action="/settings/mentors/access" class="vis-form">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="hidden" name="slug" value="{{ m.slug }}">
+                <input type="hidden" name="full_access" value="{{ '0' if m.full_access else '1' }}">
+                <button type="submit" class="access-pill{{ ' on' if m.full_access }}" aria-pressed="{{ 'true' if m.full_access else 'false' }}" data-label-on="Full access" data-label-off="Simplified">{{ icon("shield", 15) }}<span class="label">{{ "Full access" if m.full_access else "Simplified" }}</span></button>
+              </form>
+            </div>
+          </div>
+
+          {% if m.code and m.status in ('unused', 'web_only') %}
+          <div class="mentor-code-box">
+            <code class="mentor-code-value" id="code-{{ m.slug }}" dir="ltr">{{ m.code }}</code>
+            <textarea id="invite-{{ m.slug }}" hidden readonly>Hi {{ m.name.split()[0] }},
+
+You have mentor access to {{ brand_name|default('Team Brain') }}: {{ base_url }}
+Open the link and enter your personal one-time mentor code:
+
+{{ m.code }}
+
+Once signed in, open "Connect your AI" in the sidebar to connect your own AI assistant too.
+This code is one-time use: please keep it private and never share it with anyone. Once your AI connects, the code is automatically disabled while your AI stays connected.</textarea>
+            <button class="copy" type="button" data-copy="#code-{{ m.slug }}">{{ icon("copy", 14) }}<span class="label">Copy code</span></button>
+            <button class="copy" type="button" data-copy="#invite-{{ m.slug }}">{{ icon("copy", 14) }}<span class="label">Copy invite</span></button>
+            <form method="post" action="/settings/mentors/regenerate" class="vis-form" data-busy-label="Generating...">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="slug" value="{{ m.slug }}">
+              <button type="submit" class="chip" data-confirm="Generate a new one-time code for {{ m.name }}? The current unused code will be replaced." data-busy-label="Generating...">{{ icon("refresh", 14) }}<span class="label">New one-time code</span></button>
+            </form>
+            <form method="post" action="/settings/mentors/revoke" class="vis-form" data-busy-label="Revoking...">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="slug" value="{{ m.slug }}">
+              <button type="submit" class="chip danger" data-confirm="Revoke all access for {{ m.name }}? Their web sessions and connected AI agents will be disconnected right away." data-busy-label="Revoking...">{{ icon("lock", 14) }}<span class="label">Revoke all access</span></button>
+            </form>
+            <p class="mentor-code-warn">{{ icon("shield", 14) }}<span>Personal one-time code. Remind {{ m.name }} never to share it; it is disabled automatically once their AI connects.</span></p>
+          </div>
+          {% elif m.status == 'used' %}
+          <div class="mentor-code-box is-used">
+            <span class="small grow">One-time code was used when their AI connected and is no longer available.</span>
+            <form method="post" action="/settings/mentors/regenerate" class="vis-form" data-busy-label="Generating...">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="slug" value="{{ m.slug }}">
+              <button type="submit" class="chip" title="Does not disconnect their existing AI" data-busy-label="Generating...">{{ icon("key", 14) }}<span class="label">Generate new one-time code</span></button>
+            </form>
+            <form method="post" action="/settings/mentors/revoke" class="vis-form" data-busy-label="Revoking...">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="slug" value="{{ m.slug }}">
+              <button type="submit" class="chip danger" data-confirm="Revoke all access for {{ m.name }}? Their web sessions and connected AI agents will be disconnected right away." data-busy-label="Revoking...">{{ icon("lock", 14) }}<span class="label">Revoke all access</span></button>
+            </form>
+            <p class="small muted" style="width: 100%; margin: 0;">Generating a new one-time code does not disconnect their existing AI.</p>
+          </div>
+          {% else %}
+          <div class="mentor-code-box is-revoked">
+            <span class="small muted grow">No active code or AI connection.</span>
+            <form method="post" action="/settings/mentors/regenerate" class="vis-form" data-busy-label="Generating...">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="slug" value="{{ m.slug }}">
+              <button type="submit" class="btn small" data-busy-label="Generating...">{{ icon("key", 15) }}<span class="label">Generate one-time code</span></button>
+            </form>
+          </div>
+          {% endif %}
+
+          {% if m.source != 'env' %}
+          <div class="setting-row-actions">
+            <form method="post" action="/settings/mentors/remove" class="vis-form" data-busy-label="Removing...">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="slug" value="{{ m.slug }}">
+              <button type="submit" class="chip danger" data-confirm="Remove {{ m.name }}? Their access will end right away." data-busy-label="Removing...">{{ icon("trash", 14) }}<span class="label">Remove</span></button>
+            </form>
+          </div>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      {{ parts.empty("notebook", "No mentors yet", "Add a mentor above to create a personal one-time sign-in code.", compact=True) }}
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

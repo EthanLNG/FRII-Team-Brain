@@ -1,0 +1,8 @@
+{% import "_art.html" as art %}
+<header class="auth-header">
+  <a class="brand-sticker" href="/" target="_blank" rel="noopener noreferrer">{{ art.logo(30) }}<span>{{ brand_name|default('Team Brain') }}</span></a>
+  <h1>Connect your AI</h1>
+  <p>The team's thinking, together with yours.</p>
+  <div class="auth-drawing" aria-hidden="true">{{ art.plane("auth-plane") }}</div>
+</header>
+{% if preview %}<p class="auth-preview-note">Design preview only. Click Allow and continue to see the welcome screen. Google sign-in is simulated.</p>{% endif %}

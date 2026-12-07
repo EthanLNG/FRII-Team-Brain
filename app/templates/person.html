@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% import "_outreach.html" as ox with context %}
+{% set c = p.connection %}
+{% block title %}{{ p.name }} · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+<div class="crumbs">
+  {% if back %}<a href="{{ back.href }}">{{ icon("arrow-right", 14, "flip") }}Back to the {{ back.label }}</a>
+  {% else %}<a href="/connections">Networking</a> {{ icon("chevron-right", 14) }} <span dir="auto">{{ p.name }}</span>{% endif %}
+</div>
+
+{# Who this person is, and how we stand with them. #}
+<article class="paper connection-sheet heat-row {{ c.heat if c else 'none' }}">
+  <header class="cn-sheet-head">
+    <div class="grow">
+      <h1 dir="auto">{{ p.name }}</h1>
+      {% if p.role %}<p class="role big" dir="auto">{{ p.role }}</p>{% endif %}
+      {% if p.groups %}<p class="tags-line">{% for g in p.groups %}<span class="tag violet">{{ g }}</span>{% endfor %}</p>{% endif %}
+    </div>
+    {% if c %}
+    {{ ox.heat_tag(c.heat, c.heat_name) }}
+    {% if not member.restricted_mentor %}
+    <form method="post" action="/connections/act" class="t-inline">{{ ox.hidden(c.id, here) }}<input type="hidden" name="action" value="contacted">
+      <button class="chip contact-toggle{{ ' on' if c.contacted }}" aria-pressed="{{ 'true' if c.contacted else 'false' }}" data-label-on="Contacted" data-label-off="Not contacted yet" title="{{ 'Mark as not contacted' if c.contacted else 'Mark as contacted' }}">{% if c.contacted %}{{ icon("check", 14) }}Contacted{% else %}{{ icon("circle", 14) }}Not contacted yet{% endif %}</button>
+    </form>
+    {% else %}<span class="chip contact-toggle{{ ' on' if c.contacted }}">{{ "Contacted" if c.contacted else "Not contacted yet" }}</span>{% endif %}
+    {% else %}
+    <span class="tag">Not in our connections yet</span>
+    {% endif %}
+  </header>
+
+  {{ ox.about_box(p.name, p.about, here, not member.restricted_mentor) }}
+
+  <div class="cn-facts">
+    {% if c %}
+    <div><div class="task-section-label">Knows them</div>{{ ox.team_line(c.known_people) }}</div>
+    {% endif %}
+    {% if p.introducers %}
+    <div class="span-2"><div class="task-section-label">Can introduce us</div>
+      <ul class="intro-list">
+        {% for x in p.introducers %}
+        <li>
+          <span class="intro-who"><a href="{{ person_href(x.via.name) }}" dir="auto">{{ x.via.name }}</a>{{ ox.heat_tag(x.via.heat, heats[x.via.heat]) }}</span>
+          {% if member.restricted_mentor %}{{ ox.intro_tag(x.status, intro_names) }}{% else %}{{ ox.intro_buttons(x.via.id, x.name, x.status, intro_names, here) }}{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if c and c.links %}
+  <div class="cn-block">
+    <div class="task-section-label">Can link us to</div>
+    <ul class="intro-list">
+      {% for l in c.links %}
+      <li>
+        <span class="intro-who"><a href="{{ person_href(l.name) }}" dir="auto">{{ l.name }}</a>{% if l.role %}<span class="role" dir="auto">{{ l.role }}</span>{% endif %}</span>
+        {% if member.restricted_mentor %}{{ ox.intro_tag(l.status, intro_names) }}{% else %}{{ ox.intro_buttons(c.id, l.name, l.status, intro_names, here) }}{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <div class="cn-block">
+    <div class="task-section-label">Interviews</div>
+    {% for i in p.interviews %}{{ ox.interview_row(i) }}{% else %}<p class="muted small">We haven't interviewed {{ p.name.split()[0] }} yet.</p>{% endfor %}
+  </div>
+
+  {% if c %}<p class="muted small">Added by {{ c.by }} · {{ c.at|ago }}{% if c.updated_by %} · last changed by {{ c.updated_by }} {{ c.updated|ago }}{% endif %}</p>{% endif %}
+</article>
+
+{% if not member.restricted_mentor %}
+{% if c %}
+<details class="paper item-edit">
+  <summary class="chip">{{ icon("edit", 15) }}Edit the connection</summary>
+  <form method="post" action="/connections/act" class="task-form">
+    {{ ox.hidden(c.id, here) }}<input type="hidden" name="action" value="edit">
+    {{ ox.connection_fields(c, members, heats, intro_names) }}
+    <p class="form-actions"><button class="btn small" type="submit">{{ icon("check", 16) }}Save changes</button></p>
+  </form>
+  <form method="post" action="/connections/act" class="remove-form">
+    {{ ox.hidden(c.id, "list") }}<input type="hidden" name="action" value="remove">
+    <button class="chip danger" type="submit" data-confirm="Remove {{ c.name }} from our connections? Its history in the brain keeps it.">{{ icon("trash", 14) }}Remove the connection</button>
+  </form>
+</details>
+{% else %}
+<details class="paper item-edit">
+  <summary class="chip">{{ icon("plus", 15) }}Add {{ p.name.split()[0] }} to our connections</summary>
+  <form method="post" action="/connections/new" class="task-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="{{ person_href(p.name) }}">
+    {{ ox.connection_fields({"name": p.name, "role": p.role}, members, heats, intro_names) }}
+    <p class="form-actions"><button class="btn small" type="submit">{{ icon("plus", 16) }}Add the connection</button></p>
+  </form>
+</details>
+{% endif %}
+{% endif %}
+{% endblock %}

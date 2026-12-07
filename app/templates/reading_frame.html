@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% import "_comments.html" as cm with context %}
+{% import "_page_parts.html" as pp with context %}
+{# A page's interactive reading page from web/, shown inside the website: its only view. The frame is
+   sandboxed without allow-same-origin, and the reading page's own CSP sandboxes it too, so its scripts run
+   in an opaque origin. Beside it, the page's comments and edits sit next to their passages, as on any page;
+   the reading page only says which passage you pointed at and where its paragraphs are (reading_comments.js).
+   Replies and history open over the page. #}
+{% set frame_page = True %}
+{% set cover_page = paper and not paper.optional %}
+{% block title %}{{ doc.title }} · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+{% if cover_page %}{{ pp.cover(doc, paper, open_comments, commentable, interactive=True) }}{% endif %}
+<div class="frame-bar">
+  <span class="crayon {{ paper.colour if paper else 'slate' }}">{{ icon(paper.icon if paper else "globe", 20) }}</span>
+  <div class="frame-title">
+    <strong dir="auto">{{ doc.title }}</strong>
+    <span class="frame-sub">{% if paper and paper.draft %}Draft proposal · {% endif %}{% if commentable %}To comment on a paragraph{% if can_suggest %} or suggest a change to it{% endif %}, point at it and press the speech bubble beside it{% else %}Interactive page{% endif %}</span>
+  </div>
+  <nav class="frame-links" aria-label="About this page">
+    {% if commentable %}<button type="button" class="btn ghost small rail-toggle" aria-pressed="false" title="Show the comments beside the page">{{ icon("message-plus", 16) }}<span>Comments{% if open_comments %} ({{ open_comments }}){% endif %}</span></button>{% endif %}
+    {% if can_reply %}<button type="button" class="btn ghost small" data-open-dialog="frame-replies">{{ icon("message", 16) }}<span>Replies{% if thread %} ({{ thread|length }}){% endif %}</span></button>{% endif %}
+    {% if not member.restricted_mentor %}<button type="button" class="btn ghost small" data-open-dialog="frame-history">{{ icon("history", 16) }}<span>History</span></button>{% endif %}
+  </nav>
+</div>
+
+<div class="frame-wrap">
+  <iframe class="reading-frame"{% if commentable %} data-passages="/comments/passages?page={{ quote(doc.id) }}"{% endif %} src="/read/{{ quote(reading_page) }}" title="{{ doc.title }}, interactive page"
+          sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="same-origin"></iframe>
+  {% if commentable %}
+  {# Each passage's comments and edits, placed beside the passage by brain.js as the page scrolls. #}
+  <aside class="frame-rail" aria-label="{{ 'Comments' if member.restricted_mentor else 'Comments and suggested edits' }}">
+    <div class="rail-track">
+      {% for g in groups %}<section class="rail-group" data-key="{{ g.key }}">{{ cm.thread_list(g.threads, "page") }}</section>{% endfor %}
+    </div>
+    <div class="rail-foot">
+      <details class="rail-more" hidden>
+        <summary class="chip">{{ icon("message", 14) }}<span class="rail-more-label">More comments</span></summary>
+        <div class="rail-more-list"></div>
+      </details>
+      {% if loose %}
+      <details class="rail-loose">
+        <summary class="chip">{{ icon("history", 14) }}{{ loose|length }} on passages that changed</summary>
+        <div class="rail-more-list">{% for t in loose %}{{ cm.thread(t, "page", show_quote=True) }}{% endfor %}</div>
+      </details>
+      {% endif %}
+    </div>
+  </aside>
+  {% endif %}
+</div>
+
+{% if commentable %}
+<script type="application/json" id="block-sources">{{ sources|tojson }}</script>
+{{ pp.composer(doc, can_suggest) }}
+{% endif %}
+
+<div class="frame-dialogs">
+  {% if can_reply %}
+  <dialog class="frame-dialog" id="frame-replies" aria-label="Replies">
+    <button type="button" class="btn small frame-dialog-close" data-close-dialog>{{ icon("check", 16) }}Done</button>
+    {{ pp.replies(doc, thread, commentable) }}
+  </dialog>
+  {% endif %}
+  {% if not member.restricted_mentor %}
+  <dialog class="frame-dialog" id="frame-history" aria-label="History">
+    <button type="button" class="btn small frame-dialog-close" data-close-dialog>{{ icon("check", 16) }}Done</button>
+    {{ pp.evolution(doc, layout, history, who_can_edit, locked) }}
+  </dialog>
+  {% endif %}
+</div>
+{% endblock %}

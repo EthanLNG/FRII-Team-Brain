@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% import "_comments.html" as cm with context %}
+{% block title %}Comments · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>Comments and suggestions</h1>
+    <p>Comments on passages of the plan, and suggested edits from the team and their AIs. Agree or disagree, reply, and decide together. A suggestion goes into the page once 3 teammates agree with it, or when an admin force-accepts it. Changing its wording starts the approvals over.</p>
+  </div>
+</div>
+
+<nav class="filter-tabs" aria-label="Which comments">
+  {% set base = "/comments?" ~ ("page=" ~ quote(only) ~ "&" if only else "") %}
+  <a class="chip for-you{{ ' on' if which == 'foryou' }}" href="{{ base }}status=foryou">{{ icon("at", 14) }}For you{% if counts.foryou %} <span class="count">{{ counts.foryou }}</span>{% endif %}</a>
+  <a class="chip{{ ' on' if which == 'open' }}" href="{{ base }}status=open">Open <span class="count">{{ counts.open }}</span></a>
+  <a class="chip{{ ' on' if which == 'closed' }}" href="{{ base }}status=closed">Closed <span class="count">{{ counts.closed }}</span></a>
+  <a class="chip{{ ' on' if which == 'all' }}" href="{{ base }}status=all">All</a>
+  {% if only %}<a class="chip" href="/comments?status={{ which }}">{{ icon("x", 14) }}Only <bdi dir="ltr">{{ only }}</bdi></a>{% endif %}
+</nav>
+
+{% for g in groups %}
+<section class="comment-group">
+  <div class="board-head">
+    <span class="crayon blue">{{ icon("file", 20) }}</span>
+    <h2 dir="auto"><a href="/page/{{ quote(g.path) }}{{ g.view }}">{{ g.title }}</a></h2>
+    <span class="tag">{{ g.threads|length }}</span>
+    <a class="more" href="/page/{{ quote(g.path) }}{{ g.view }}">Read the page {{ icon("arrow-right", 16) }}</a>
+  </div>
+  {% for t in g.threads %}
+  {{ cm.thread(t, "comments", show_quote=True) }}
+  <p class="t-goto"><a href="/page/{{ quote(g.path) }}#t-{{ t.id }}">{{ icon("arrow-right", 14) }}Show it in the page</a></p>
+  {% endfor %}
+</section>
+{% else %}
+{% if which == "foryou" %}
+{{ parts.empty("notebook", "Nothing waiting on you", "No open comment mentions you or replies to you, and no suggested edit waits for your approval. Open shows every open comment.") }}
+{% elif which == "open" %}
+{{ parts.empty("notebook", "No open comments", "Open a page and press the speech bubble beside a paragraph to comment on it or suggest a change. Your AI can do it too, with the comment and suggest_edit tools.") }}
+{% else %}
+{{ parts.empty("notebook", "Nothing here yet", "Closed comments and suggestions show up here.") }}
+{% endif %}
+{% endfor %}
+{% endblock %}

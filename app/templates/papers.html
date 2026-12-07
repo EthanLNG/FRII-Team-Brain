@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% import "_art.html" as art %}
+{% import "_parts.html" as parts %}
+{% block title %}The main papers · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+<div class="page-head papers-head">
+  <div>
+    <h1>The main papers</h1>
+    <p>The team's core shared documents, in reading order.</p>
+  </div>
+  <span class="hand-note start-here" aria-hidden="true">Start here, then read down</span>
+</div>
+
+<ol class="papers">
+  {% for c in cards %}
+  <li>
+    <a class="paper-card {{ c.colour }}" href="/page/{{ quote(c.path) }}">
+      <span class="pc-art">
+        <span class="pc-num" aria-hidden="true">{{ loop.index }}</span>
+        {{ art.paper_art(c.art, "pa" ~ loop.index) }}
+      </span>
+      <span class="pc-body">
+        <span class="pc-kicker">{{ c.kicker }}</span>
+        <h2 dir="auto">{{ c.title }}</h2>
+        <span class="pc-about">{{ c.about }}</span>
+        {% if c.draft or c.interactive %}
+        <span class="pc-tags">
+          {% if c.draft %}<span class="tag orange">{{ icon("edit", 14) }}Draft proposal</span>{% endif %}
+          {% if c.interactive %}<span class="tag violet">{{ icon("activity", 14) }}Interactive, with charts</span>{% endif %}
+        </span>
+        {% endif %}
+        <span class="pc-foot">
+          <span class="fact">{{ icon("clock", 16) }}{{ (c.words / 230)|round(0, 'ceil')|int }} min read</span>
+          {% if c.when %}<span class="fact"{% if c.by %} title="Changed by {{ c.by }}"{% endif %}>{{ icon("history", 16) }}Changed {{ c.when|ago }}</span>{% endif %}
+          <span class="btn">Read{{ icon("arrow-right", 18) }}</span>
+        </span>
+      </span>
+    </a>
+  </li>
+  {% else %}
+  <li class="paper">{{ parts.empty("notebook", "No papers yet", "The plan's main papers show up here once they are in the brain.") }}</li>
+  {% endfor %}
+</ol>
+
+{# Optional reading, kept apart from the main papers: smaller, unnumbered and with no arrow. #}
+{% if extras or not member.restricted_mentor %}
+<section class="dig" aria-labelledby="dig-title">
+  <h2 class="dig-title" id="dig-title">{{ icon("search", 18) }}If you want to dig deeper</h2>
+  {% for c in extras %}
+  <a class="dig-row" href="/page/{{ quote(c.path) }}">
+    <span class="dig-art {{ c.colour }}">{{ art.paper_art(c.art, "dig" ~ loop.index) }}</span>
+    <span class="grow">
+      <strong dir="auto">{{ c.title }}</strong>
+      <span class="dig-about">{{ c.about }}</span>
+      <span class="dig-meta">{{ (c.words / 230)|round(0, 'ceil')|int }} min to read in full{% if c.when %} · changed {{ c.when|ago }}{% endif %}</span>
+    </span>
+    <span class="dig-go">Open{{ icon("arrow-right", 16) }}</span>
+  </a>
+  {% endfor %}
+  {% if not member.restricted_mentor %}
+  <p class="papers-more">{{ icon("folder", 18) }}<span>Research notes, drafts and meetings are in <a href="/browse">All pages</a>.</span></p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

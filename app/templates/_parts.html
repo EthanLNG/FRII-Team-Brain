@@ -1,0 +1,148 @@
+{# Shared pieces of the website. #}
+{% import "_art.html" as art %}
+
+{# A section header with an icon badge and an optional link. #}
+{% macro board_head(title, icon_name, link=None, link_text=None, colour="blue", id=None) %}
+<div class="board-head"{% if id %} id="{{ id }}"{% endif %}>
+  <span class="crayon {{ colour }}">{{ icon(icon_name, 20) }}</span>
+  <h2>{{ title }}</h2>
+  {% if link %}<a class="more" href="{{ link }}">{{ link_text }} {{ icon("arrow-right", 16) }}</a>{% endif %}
+</div>
+{% endmacro %}
+
+{# Recent changes in the activity log. #}
+{% macro activity(changes, limit=10) %}
+<div class="log">
+  {% for c in changes[:limit] %}
+  <div class="log-row">
+    {{ avatar(c.by, "md") }}
+    <div class="grow">
+      <div class="title" dir="auto">{{ c.summary }}</div>
+      <div class="meta">{{ c.by }} · {{ c.when|ago }}</div>
+      {% if c.pages %}
+      <div class="files">
+        {% for p in c.pages[:3] %}<a href="/page/{{ quote(p) }}" dir="auto">{{ icon(file_icon(p), 13) }}{{ p }}</a>{% endfor %}
+        {% if c.pages|length > 3 %}<span class="small muted">+{{ c.pages|length - 3 }} more</span>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  {{ empty("notebook", "Nothing has changed yet", "Changes from the team and their AIs show up here.", compact=True) }}
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{# An empty state: a small drawing and a line or two. picture is bag, plane or notebook. #}
+{% macro empty(picture, title, text, link=None, link_text=None, compact=False) %}
+<div class="empty {{ 'compact' if compact }}">
+  {% if picture == "bag" %}{{ art.bag("empty-bag") }}{% elif picture == "plane" %}{{ art.plane("empty-plane") }}{% else %}{{ art.notebook("empty-book") }}{% endif %}
+  <strong>{{ title }}</strong>
+  {% if text %}<span>{{ text }}</span>{% endif %}
+  {% if link %}<div><a class="btn small" href="{{ link }}">{{ icon("plus", 16) }}{{ link_text }}</a></div>{% endif %}
+</div>
+{% endmacro %}
+
+{# A meeting, as an index card with a date stamp. #}
+{% macro meeting_card(m, admin=False, csrf='', back='/meetings', restricted_mentor=False) %}
+{% set dp = m.date|day_parts %}
+{% if admin %}
+<div class="index-card">
+  <a href="/page/{{ quote(m.path) }}" style="color: inherit; text-decoration: none; display: flex; flex-direction: column; flex: 1;">
+    <span class="ic-head">
+      <span class="date-stamp" aria-hidden="true"><span class="m">{{ dp.month }}</span><span class="d">{{ dp.day }}</span></span>
+      <h3 dir="auto">{{ m.title }}</h3>
+      <span class="ic-meta">{{ m.date|nice_date }}{% if m.added_by %} · added by {{ m.added_by }}{% endif %}</span>
+    </span>
+    {% if m.excerpt %}<p class="excerpt" dir="auto">{{ m.excerpt }}</p>{% endif %}
+  </a>
+  <div class="ic-foot">
+    <span class="tag {{ 'violet' if m.kind == 'transcript' else 'blue' }}">{{ icon("mic" if m.kind == "transcript" else "edit", 14) }}{{ m.kind|capitalize }}</span>
+    <span class="tag">{{ "{:,}".format(m.words) }} words</span>
+    {% if m.has_mentor_summary and not restricted_mentor %}<span class="tag">2 summaries</span>{% endif %}
+    <form class="vis-form" method="post" action="/settings/meeting-visibility" style="margin-inline-start: auto;">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="path" value="{{ m.path }}">
+      <input type="hidden" name="visible" value="{{ '0' if m.mentor_visible else '1' }}">
+      <input type="hidden" name="back" value="{{ back }}">
+      <button type="submit" class="vis-toggle{{ ' on mentors' if m.mentor_visible }}" aria-pressed="{{ 'true' if m.mentor_visible else 'false' }}" data-label-on="Visible to mentors" data-label-off="Team only">{{ icon("users" if m.mentor_visible else "lock", 14) }}<span class="label">{{ "Visible to mentors" if m.mentor_visible else "Team only" }}</span></button>
+    </form>
+  </div>
+</div>
+{% else %}
+<a class="index-card" href="/page/{{ quote(m.path) }}">
+  <span class="ic-head">
+    <span class="date-stamp" aria-hidden="true"><span class="m">{{ dp.month }}</span><span class="d">{{ dp.day }}</span></span>
+    <h3 dir="auto">{{ m.title }}</h3>
+    <span class="ic-meta">{{ m.date|nice_date }}{% if m.added_by %} · added by {{ m.added_by }}{% endif %}</span>
+  </span>
+  {% if m.excerpt %}<p class="excerpt" dir="auto">{{ m.excerpt }}</p>{% endif %}
+  <div class="ic-foot">
+    {% if not restricted_mentor %}<span class="tag {{ 'violet' if m.kind == 'transcript' else 'blue' }}">{{ icon("mic" if m.kind == "transcript" else "edit", 14) }}{{ m.kind|capitalize }}</span>{% endif %}
+    <span class="tag">{{ "{:,}".format(m.words) }} words</span>
+    {% if m.mentor_visible and not restricted_mentor %}<span class="tag green">Shared with mentors</span>{% endif %}
+    {% if m.has_mentor_summary and not restricted_mentor %}<span class="tag">2 summaries</span>{% endif %}
+  </div>
+</a>
+{% endif %}
+{% endmacro %}
+
+{# One of the workspace's documents, as a card. #}
+{% macro book(d, n) %}
+<a class="book c{{ n % 6 }}" href="/page/{{ quote(d.path) }}">
+  <span class="book-label">
+    <strong dir="auto">{{ d.title }}</strong>
+    {% if d.summary %}<span class="summary" dir="auto">{{ d.summary }}</span>{% endif %}
+    <span class="book-foot">{{ icon("clock", 14) }}<span{% if d.by %} title="Changed by {{ d.by }}"{% endif %}>{{ d.when|ago or "not yet changed" }}</span><span class="read">{{ (d.words / 230)|round(0, 'ceil')|int }} min read</span></span>
+  </span>
+</a>
+{% endmacro %}
+
+{# An open task, as a sticky note. #}
+{% macro sticky(i, n) %}
+<div class="sticky s{{ n % 4 }}{{ ' done' if i.done }}"><span class="box" aria-hidden="true">{% if i.done %}{{ icon("check", 16) }}{% endif %}</span>{{ item_text(i.text) }}</div>
+{% endmacro %}
+
+{# A decision, with a rubber stamp. #}
+{% macro decision(i) %}
+<li class="decision"><span class="stamp" aria-hidden="true">Agreed</span>{{ item_text(i.text) }}</li>
+{% endmacro %}
+
+{# A teammate profile card. #}
+{% macro nametag(p, big=False) %}
+{# On the People page (big) a profile card is static; on the dashboard it opens the person's folder. #}
+{% set tag = "div" if big else "a" %}
+<{{ tag }} class="nametag {{ 'big' if big }}{{ ' mentor' if p.mentor }}"{% if not big %} href="{{ '/people' if p.mentor else '/browse/people/' ~ p.slug }}"{% endif %}>
+  <span class="nt-head">{% if p.mentor %}Mentor{% else %}Team member{% endif %}</span>
+  <span class="nt-body">
+    <span class="nt-name">{{ p.name }}</span>
+    {% if big %}
+    {% if p.mentor %}
+    <span class="nt-path"><span class="tag blue mentor-tag">{{ icon("users", 18) }}Mentor</span></span>
+    <span class="nt-work">Reads the brain from time to time and comments. Not part of @everyone or the team's decisions.</span>
+    {% else %}
+    <span class="nt-path">people/{{ p.slug }}/</span>
+    {% if p.working_on %}<span class="nt-work" dir="auto">{{ p.working_on }}</span>{% endif %}
+    {% endif %}
+    <span class="nt-foot">{{ icon("file", 14) }}{{ p.pages }} page{{ "s" if p.pages != 1 }} · {{ p.changes }} change{{ "s" if p.changes != 1 }}<span class="right">{% if p.last_active %}Active {{ p.last_active|ago }}{% endif %}</span></span>
+    {% else %}
+    <span class="nt-meta">{% if p.last_active %}Active {{ p.last_active|ago }}{% else %}Not active yet{% endif %}</span>
+    {% endif %}
+  </span>
+</{{ tag }}>
+{% endmacro %}
+
+{# A page row in a listing. #}
+{% macro page_row(path, title, meta, side=None, locked=False, snippet=None) %}
+<a class="page-row" href="/page/{{ quote(path) }}">
+  <span class="crayon {{ 'pink' if path.startswith('discussion/') else ('violet' if path.startswith('meetings/') else ('slate' if locked else 'blue')) }}">{{ icon("lock" if locked else file_icon(path), 18) }}</span>
+  <span class="grow">
+    <span class="title" dir="auto">{{ title }}</span>
+    <span class="meta" dir="auto">{{ meta }}</span>
+    {% if snippet %}<span class="snippet" dir="auto">{{ snippet }}</span>{% endif %}
+  </span>
+  {% if side %}<span class="side">{{ side }}</span>{% endif %}
+</a>
+{% endmacro %}
+
+{% macro item_text(text) %}<span class="text" dir="auto">{{ md_inline(text) }}</span>{% endmacro %}

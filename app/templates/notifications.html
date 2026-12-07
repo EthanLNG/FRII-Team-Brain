@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "_bell.html" as bl with context %}
+{% block title %}Notifications · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>About you</h1>
+    <p>Only what concerns you: someone mentions you, replies in your conversation, comments on your page or decides on your suggested edit, or gives you a task. Above that, what is waiting on you.</p>
+  </div>
+  <div class="actions">
+    {{ bl.comments_button(bell.comments_for_you) }}
+    <form method="post" action="/notifications/seen" data-mark-seen="1"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn ghost small" type="submit">{{ icon("check", 16) }}Mark all as read</button></form>
+  </div>
+</div>
+<div class="paper bell-page">{{ bl.panel(bell, 60) }}</div>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% import "_outreach.html" as ox with context %}
+{% block title %}Interview with {{ i.names }} · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+<div class="crumbs"><a href="/interviews">Interviews</a> {{ icon("chevron-right", 14) }} <span dir="auto">{{ i.names }}</span></div>
+
+<article class="paper interview-card interview-sheet" id="i-{{ i.id }}">
+  {{ ox.interview_head(i, on_page=True) }}
+
+  <section class="iv-section">
+    <h2 class="iv-section-title">{{ icon("file", 18) }}Summary</h2>
+    {% if i.summary %}<div class="iv-summary big" dir="auto">{{ md(i.summary) }}</div>
+    {% else %}<p class="muted">No summary yet.{% if not member.restricted_mentor %} Add one with <a href="#edit-interview" data-open-form="edit-interview">Edit the interview</a>: it's the part the team reads first.{% endif %}</p>{% endif %}
+  </section>
+
+  {% if i.insights %}
+  <section class="iv-section iv-insights">
+    <h2 class="iv-section-title">{{ icon("bulb", 18) }}Insights</h2>
+    <ul class="bullets">{% for x in i.insights %}<li dir="auto">{{ md_inline(x) }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  <section class="iv-section">
+    <h2 class="iv-section-title">{{ icon("mic", 18) }}Transcript</h2>
+    {% if i.transcript %}
+    <details class="transcript-box">
+      <summary class="chip">{{ icon("file", 14) }}Show the transcript <span class="muted small">· {{ "{:,}".format(i.transcript.words) }} words</span></summary>
+      <div class="transcript-text" dir="auto">{{ i.transcript.text }}</div>
+      <p class="small"><a href="/page/{{ quote(i.transcript.path) }}">{{ icon("file", 14) }}Open it as a page, to comment or reply</a></p>
+    </details>
+    {% elif i.link_href %}
+    <p><a href="{{ i.link_href }}"{% if i.link_href.startswith('http') %} target="_blank" rel="noopener"{% endif %}>{{ icon("link", 14) }}{{ i.link }}</a></p>
+    {% else %}
+    <p class="muted">No transcript.{% if not member.restricted_mentor %} Paste or upload one with <a href="#edit-interview" data-open-form="edit-interview">Edit the interview</a>.{% endif %}</p>
+    {% endif %}
+  </section>
+</article>
+<p class="muted small">Added by {{ i.by }} · {{ i.at|ago }}{% if i.updated_by %} · last changed by {{ i.updated_by }} {{ i.updated|ago }}{% endif %}</p>
+
+{% if not member.restricted_mentor %}
+<details class="paper item-edit" id="edit-interview">
+  <summary class="chip">{{ icon("edit", 15) }}Edit the interview</summary>
+  <form method="post" action="/interviews/act" class="task-form" enctype="multipart/form-data">
+    {{ ox.hidden(i.id, "item") }}<input type="hidden" name="action" value="edit">
+    {{ ox.interview_fields(i, members, all_groups, today) }}
+    <p class="form-actions"><button class="btn small" type="submit">{{ icon("check", 16) }}Save changes</button></p>
+  </form>
+  <form method="post" action="/interviews/act" class="remove-form">
+    {{ ox.hidden(i.id, "list") }}<input type="hidden" name="action" value="remove">
+    <button class="chip danger" type="submit" data-confirm="Remove this interview? Its history in the brain keeps it. Its transcript page stays in interviews/.">{{ icon("trash", 14) }}Remove the interview</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

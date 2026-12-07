@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% import "_art.html" as art %}
+{% import "_parts.html" as parts %}
+{% block title %}Connect your AI · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>Connect your own AI</h1>
+    {% if full_access %}
+    <p>Connect the AI assistant you already use to {{ brand_name|default('Team Brain') }}. Your account has full team access, so your AI can read the full workspace, mentor materials, meetings, memory, interviews, networking, and comments.</p>
+    {% else %}
+    <p>Connect the AI assistant you already use to {{ brand_name|default('Team Brain') }}. Your AI can read the team's main papers, mentor materials, shared meeting summaries, interviews, and networking, and help you leave comments or replies for the team.</p>
+    {% endif %}
+  </div>
+  <div class="head-art">{{ art.plane("mentor-connect-plane") }}</div>
+</div>
+
+{% if mentor_code and code_status in ("unused", "web_only") %}
+<div class="mentor-code-box" role="note">
+  <span class="mentor-code-label">One-time mentor code</span>
+  <code class="mentor-code-value" id="mentor-one-time-code" dir="ltr">{{ mentor_code }}</code>
+  <button class="copy" type="button" data-copy="#mentor-one-time-code">{{ icon("copy", 14) }}<span class="label">Copy code</span></button>
+  <p class="mentor-code-warn">{{ icon("shield", 18) }}<span>Your mentor code is one-time use. Keep it private and never share it. As soon as your AI agent connects, the code is permanently disabled.</span></p>
+</div>
+
+<section class="letter">
+  <div class="letter-bar">
+    <div>
+      <strong>Fastest way: copy this setup prompt</strong>
+      <span class="small muted">Paste it into Claude, ChatGPT, Claude Code, Codex, Cursor, or Antigravity</span>
+    </div>
+    <button class="btn" type="button" data-copy="#mentor-setup-prompt">{{ icon("copy", 18) }}<span class="label">Copy setup prompt</span></button>
+  </div>
+  <pre class="letter-text" id="mentor-setup-prompt" dir="ltr">{{ mentor_prompt }}</pre>
+</section>
+
+<ol class="steps">
+  <li><span class="n">1</span><div><strong>Paste into your AI</strong><span>Start a new chat or terminal session and paste the setup prompt above.</span></div></li>
+  <li><span class="n">2</span><div><strong>Approve in {{ brand_name|default('Team Brain') }}</strong><span>Your browser opens {{ brand_name|default('Team Brain') }} to approve in 1 click (or enter your one-time code). Once connected, the code is automatically disabled.</span></div></li>
+  <li><span class="n">3</span><div><strong>Start with your briefing</strong><span>In a new chat with {{ brand_name|default('Team Brain') }} enabled, send <code>{{ onboarding_command }}</code>.</span></div></li>
+</ol>
+
+<section class="by-hand" id="by-hand">
+  <div class="board-head"><span class="crayon orange">{{ icon("pencil", 20) }}</span><h2>Mentor MCP URL &amp; manual setup</h2></div>
+  <div class="address">
+    <span class="address-label">Mentor MCP URL</span>
+    <span class="tape"><code id="mentor-mcp-url" dir="ltr">{{ mentor_mcp_url }}</code></span>
+    <button class="copy" type="button" data-copy="#mentor-mcp-url">{{ icon("copy", 14) }}<span class="label">Copy URL</span></button>
+  </div>
+  <p class="small muted">This address uses OAuth 2.1 and contains no secret. Clicking Connect opens {{ brand_name|default('Team Brain') }} in your browser to approve in 1 click or enter your one-time mentor code, and disables the code automatically once connected.</p>
+
+  <div class="howtos">
+    <details class="howto">
+      <summary><span class="crayon violet">{{ icon("bot", 20) }}</span><span class="name">Claude<small>Web, desktop, and mobile</small></span><span class="chev">{{ icon("chevron-right", 18) }}</span></summary>
+      <div class="howto-body">
+        <ol>
+          <li>Open <strong>Settings &gt; Connectors</strong> and choose <strong>Add custom connector</strong>.</li>
+          <li>Name it <em>{{ brand_name|default('Team Brain') }}</em> and paste the Mentor MCP URL above.</li>
+          <li>Choose <strong>Connect</strong>. Your browser opens {{ brand_name|default('Team Brain') }} to approve in 1 click (or enter your one-time code). Your code is burned automatically once connected.</li>
+        </ol>
+        <p class="small muted">Once connected, send <code>{{ onboarding_command }}</code> in a new chat.</p>
+      </div>
+    </details>
+
+    <details class="howto">
+      <summary><span class="crayon green">{{ icon("message", 20) }}</span><span class="name">ChatGPT<small>Plus or Pro, in Developer mode</small></span><span class="chev">{{ icon("chevron-right", 18) }}</span></summary>
+      <div class="howto-body">
+        <ol>
+          <li>In ChatGPT's settings, open the connectors (apps) section and turn on <strong>Developer mode</strong> under advanced settings (requires Plus or Pro).</li>
+          <li>Create a new connector, name it <em>{{ brand_name|default('Team Brain') }}</em>, paste the Mentor MCP URL above, and choose <strong>OAuth</strong> sign-in.</li>
+          <li>When prompted, approve in {{ brand_name|default('Team Brain') }} in 1 click (or enter your one-time code). Your code is burned automatically once connected.</li>
+        </ol>
+        <p class="small muted">Once connected, enable the connector in a new chat and send <code>{{ onboarding_command }}</code>.</p>
+      </div>
+    </details>
+
+    <details class="howto">
+      <summary><span class="crayon orange">{{ icon("terminal", 20) }}</span><span class="name">Claude Code<small>One command in your terminal</small></span><span class="chev">{{ icon("chevron-right", 18) }}</span></summary>
+      <div class="howto-body">
+        <div class="codeline"><code id="mentor-cmd-claude" dir="ltr">claude mcp add --transport http --scope user {{ brand_slug|default('team-brain') }} {{ mentor_mcp_url }}</code><button class="copy" type="button" data-copy="#mentor-cmd-claude">{{ icon("copy", 14) }}<span class="label">Copy</span></button></div>
+        <p>Start a new Claude Code session, run <code>/mcp</code>, select <em>{{ brand_slug|default('team-brain') }}</em>, and sign in. Your browser opens {{ brand_name|default('Team Brain') }} to approve in 1 click or enter your one-time code, after which the code is burned automatically. Then start a new chat and send <code>{{ onboarding_command }}</code>.</p>
+      </div>
+    </details>
+
+    <details class="howto">
+      <summary><span class="crayon blue">{{ icon("code", 20) }}</span><span class="name">Codex<small>Two commands in your terminal</small></span><span class="chev">{{ icon("chevron-right", 18) }}</span></summary>
+      <div class="howto-body">
+        <div class="codeline"><code id="mentor-cmd-codex" dir="ltr">codex mcp add {{ brand_slug|default('team-brain') }} --url {{ mentor_mcp_url }}</code><button class="copy" type="button" data-copy="#mentor-cmd-codex">{{ icon("copy", 14) }}<span class="label">Copy</span></button></div>
+        <div class="codeline"><code id="mentor-cmd-codex-login" dir="ltr">codex mcp login {{ brand_slug|default('team-brain') }}</code><button class="copy" type="button" data-copy="#mentor-cmd-codex-login">{{ icon("copy", 14) }}<span class="label">Copy</span></button></div>
+        <p>Approve in {{ brand_name|default('Team Brain') }} in 1 click or enter your one-time code (which is burned automatically once connected). Then start a new Codex session and send <code>{{ onboarding_command }}</code>.</p>
+      </div>
+    </details>
+
+    <details class="howto">
+      <summary><span class="crayon pink">{{ icon("code", 20) }}</span><span class="name">Cursor<small>Add to ~/.cursor/mcp.json</small></span><span class="chev">{{ icon("chevron-right", 18) }}</span></summary>
+      <div class="howto-body">
+        <p>Add this entry under <code>mcpServers</code> in <code>~/.cursor/mcp.json</code>:</p>
+        <div class="codeline"><code id="mentor-cmd-cursor" dir="ltr">"{{ brand_slug|default('team-brain') }}": {"url": "{{ mentor_mcp_url }}"}</code><button class="copy" type="button" data-copy="#mentor-cmd-cursor">{{ icon("copy", 14) }}<span class="label">Copy</span></button></div>
+        <p>Open Cursor's MCP settings and click Connect. Your browser opens {{ brand_name|default('Team Brain') }} to approve in 1 click or enter your one-time code, after which the code is burned automatically.</p>
+      </div>
+    </details>
+
+    <details class="howto">
+      <summary><span class="crayon violet">{{ icon("sparkles", 20) }}</span><span class="name">Antigravity<small>Add as a remote MCP server</small></span><span class="chev">{{ icon("chevron-right", 18) }}</span></summary>
+      <div class="howto-body">
+        <p>Open Antigravity's MCP settings (<code>mcp_config.json</code>) and add this entry under <code>mcpServers</code>:</p>
+        <div class="codeline"><code id="mentor-cmd-antigravity" dir="ltr">"{{ brand_slug|default('team-brain') }}": {"serverUrl": "{{ mentor_mcp_url }}"}</code><button class="copy" type="button" data-copy="#mentor-cmd-antigravity">{{ icon("copy", 14) }}<span class="label">Copy</span></button></div>
+        <p>Refresh MCP servers and choose Connect. Approve in {{ brand_name|default('Team Brain') }} in 1 click or enter your one-time code; the code is burned automatically once connected.</p>
+      </div>
+    </details>
+  </div>
+
+  {% if has_google_email and mcp_url %}
+  <p class="small muted section">Your Google account is also on the team list, so you can alternatively connect with Google OAuth using <code>{{ mcp_url }}</code>.</p>
+  {% endif %}
+</section>
+
+{% elif ai_connected and not mentor_code %}
+<div class="mentor-banner" role="status">
+  {{ icon("check-circle", 20) }}
+  <div>
+    <strong>Your AI is connected</strong><br>
+    Your one-time mentor code has been used and disabled, so it can no longer be reused. Your connected AI stays signed in automatically. If you want to connect another AI app or device, ask the admin for a new one-time code.
+  </div>
+</div>
+
+<div class="paper">
+  <p style="margin-bottom: 8px;"><strong>Ready to use in your AI</strong></p>
+  <p class="muted" style="margin-bottom: 0;">In any new chat with {{ brand_name|default('Team Brain') }} enabled, send <code>{{ onboarding_command }}</code> for a guided briefing of the plan, mentor materials, and shared summaries.</p>
+  {% if has_google_email and mcp_url %}
+  <p class="small muted" style="margin: 12px 0 0;">Your Google account is also on the team list, so you can connect additional apps anytime with Google OAuth using <code>{{ mcp_url }}</code>.</p>
+  {% endif %}
+</div>
+
+{% else %}
+<div class="paper" style="margin-bottom: 24px;">
+  {% if has_google_email and mcp_url %}
+  <p style="margin-bottom: 6px;"><strong>No unused one-time code</strong></p>
+  <p class="muted" style="margin-bottom: 0;">You do not currently have an unused one-time code. Ask the admin to generate a new one-time code in Admin settings. Because your Google account is on the team list, you can also connect your AI below with Google sign-in.</p>
+  {% else %}
+  {{ parts.empty("plane", "No unused one-time code", "You do not currently have an unused one-time code. Ask the admin to generate a new one-time code in Admin settings.") }}
+  {% endif %}
+</div>
+
+{% if has_google_email and mcp_url %}
+{% if mentor_prompt %}
+<section class="letter">
+  <div class="letter-bar">
+    <div>
+      <strong>Fastest way: copy this setup prompt</strong>
+      <span class="small muted">Works with Google sign-in in Claude, ChatGPT, Claude Code, Codex, Cursor, and Antigravity</span>
+    </div>
+    <button class="btn" type="button" data-copy="#mentor-google-prompt">{{ icon("copy", 18) }}<span class="label">Copy setup prompt</span></button>
+  </div>
+  <pre class="letter-text" id="mentor-google-prompt" dir="ltr">{{ mentor_prompt }}</pre>
+</section>
+{% endif %}
+
+<section class="by-hand" id="by-hand">
+  <div class="board-head"><span class="crayon orange">{{ icon("pencil", 20) }}</span><h2>Connect with Google sign-in</h2></div>
+  <div class="address">
+    <span class="address-label">The brain's address</span>
+    <span class="tape"><code id="mentor-google-mcp-url" dir="ltr">{{ mcp_url }}</code></span>
+    <button class="copy" type="button" data-copy="#mentor-google-mcp-url">{{ icon("copy", 14) }}<span class="label">Copy URL</span></button>
+  </div>
+
+  <div class="howtos">
+    <details class="howto">
+      <summary><span class="crayon violet">{{ icon("bot", 20) }}</span><span class="name">Claude<small>Web, desktop, and mobile</small></span><span class="chev">{{ icon("chevron-right", 18) }}</span></summary>
+      <div class="howto-body">
+        <ol>
+          <li>Open <strong>Settings &gt; Connectors</strong> and choose <strong>Add custom connector</strong>.</li>
+          <li>Name it <em>{{ brand_name|default('Team Brain') }}</em> and paste <code>{{ mcp_url }}</code>.</li>
+          <li>Choose <strong>Connect</strong> and sign in with your Google account.</li>
+        </ol>
+      </div>
+    </details>
+
+    <details class="howto">
+      <summary><span class="crayon green">{{ icon("message", 20) }}</span><span class="name">ChatGPT<small>Plus or Pro, in Developer mode</small></span><span class="chev">{{ icon("chevron-right", 18) }}</span></summary>
+      <div class="howto-body">
+        <ol>
+          <li>In ChatGPT's settings, turn on <strong>Developer mode</strong> under advanced connector settings (requires Plus or Pro).</li>
+          <li>Create a connector with <code>{{ mcp_url }}</code> and choose <strong>OAuth</strong> sign-in.</li>
+          <li>Sign in with your Google account and enable the connector in a new chat.</li>
+        </ol>
+      </div>
+    </details>
+
+    <details class="howto">
+      <summary><span class="crayon orange">{{ icon("terminal", 20) }}</span><span class="name">Claude Code<small>One command in your terminal</small></span><span class="chev">{{ icon("chevron-right", 18) }}</span></summary>
+      <div class="howto-body">
+        <div class="codeline"><code id="mentor-google-cmd-claude" dir="ltr">claude mcp add --transport http --scope user {{ brand_slug|default('team-brain') }} {{ mcp_url }}</code><button class="copy" type="button" data-copy="#mentor-google-cmd-claude">{{ icon("copy", 14) }}<span class="label">Copy</span></button></div>
+        <p>Start a new session, run <code>/mcp</code>, select <em>{{ brand_slug|default('team-brain') }}</em>, and sign in with Google.</p>
+      </div>
+    </details>
+
+    <details class="howto">
+      <summary><span class="crayon blue">{{ icon("code", 20) }}</span><span class="name">Codex, Cursor, and Antigravity<small>Any app with remote MCP and OAuth</small></span><span class="chev">{{ icon("chevron-right", 18) }}</span></summary>
+      <div class="howto-body">
+        <p>Codex:</p>
+        <div class="codeline"><code id="mentor-google-cmd-codex" dir="ltr">codex mcp add {{ brand_slug|default('team-brain') }} --url {{ mcp_url }}</code><button class="copy" type="button" data-copy="#mentor-google-cmd-codex">{{ icon("copy", 14) }}<span class="label">Copy</span></button></div>
+        <p>Cursor (under <code>mcpServers</code> in <code>~/.cursor/mcp.json</code>):</p>
+        <div class="codeline"><code id="mentor-google-cmd-cursor" dir="ltr">"{{ brand_slug|default('team-brain') }}": {"url": "{{ mcp_url }}"}</code><button class="copy" type="button" data-copy="#mentor-google-cmd-cursor">{{ icon("copy", 14) }}<span class="label">Copy</span></button></div>
+        <p>Antigravity (under <code>mcpServers</code> in <code>mcp_config.json</code>):</p>
+        <div class="codeline"><code id="mentor-google-cmd-antigravity" dir="ltr">"{{ brand_slug|default('team-brain') }}": {"serverUrl": "{{ mcp_url }}"}</code><button class="copy" type="button" data-copy="#mentor-google-cmd-antigravity">{{ icon("copy", 14) }}<span class="label">Copy</span></button></div>
+      </div>
+    </details>
+  </div>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

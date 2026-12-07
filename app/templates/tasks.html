@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% import "_tasks.html" as tk with context %}
+{% block title %}Tasks · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>Tasks</h1>
+    <p>Who does what, and by when. Add a task, take one, and move it along. A task for everyone has a part for each of you: tick off yours, and it's done when everyone has. Every change is signed and kept in the action items log.</p>
+  </div>
+  {% if not member.restricted_mentor %}<div class="actions"><a class="btn" href="#new-task" data-new-task>{{ icon("plus", 18) }}New task</a></div>{% endif %}
+</div>
+
+<nav class="filter-tabs" aria-label="Whose tasks">
+  <a class="chip{{ ' on' if show == 'all' }}" href="/tasks">All tasks</a>
+  <a class="chip{{ ' on' if show == 'mine' }}" href="/tasks?who=mine">For me{% if mine_open %} <span class="count">{{ mine_open }}</span>{% endif %}</a>
+  {% for m in members %}{% if m.slug != member.slug %}
+  <a class="chip person-chip{{ ' on' if show == m.slug }}" href="/tasks?who={{ m.slug }}">{{ avatar(m.name, "sm") }}{{ m.name.split()[0] }}</a>
+  {% endif %}{% endfor %}
+</nav>
+
+{% if not member.restricted_mentor %}
+<details class="paper new-task" id="new-task">
+  <summary class="new-task-summary">{{ icon("plus", 18) }}New task</summary>
+  <form method="post" action="/tasks/new" class="task-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="text" name="title" class="task-title-input" dir="auto" required maxlength="200" placeholder="What needs doing? Start with a verb." aria-label="The task">
+    <div class="task-form-row">
+      <div><div class="label-like">Who it's for</div>{{ tk.for_chips(members) }}</div>
+      <div class="task-form-small">
+        <label for="new-due">Due</label><input type="date" id="new-due" name="due">
+      </div>
+    </div>
+    <label for="new-notes">Notes <span class="hint">Optional. @Name mentions a teammate.</span></label>
+    <textarea id="new-notes" name="notes" dir="auto" data-mentions placeholder="Anything that helps: what done looks like, links, who to ask."></textarea>
+    <label for="new-where">Where it was agreed <span class="hint">Optional, such as a meeting</span></label>
+    <input type="text" id="new-where" name="where" dir="auto" maxlength="300" placeholder="Team meeting, 12 Nov">
+    <p class="form-actions"><button class="btn" type="submit">{{ icon("plus", 18) }}Add the task</button></p>
+  </form>
+</details>
+{% endif %}
+
+<div class="board" aria-label="The board">
+  {% for col in columns %}
+  <section class="column col-{{ col.key }}" data-status="{{ col.key }}" aria-label="{{ col.name }}">
+    <header class="column-head"><span class="dot" aria-hidden="true"></span><h2>{{ col.name }}</h2><span class="tag count" data-count="{{ col.tasks|length }}" data-more="{{ col.more or 0 }}">{{ col.tasks|length }}{% if col.more %}+{{ col.more }}{% endif %}</span></header>
+    <div class="column-cards">
+      {% for t in col.tasks %}{{ tk.card(t) }}{% else %}<p class="column-empty">{{ "Nothing here. Drag a card in, or add a task." if col.key != "done" else "Done tasks land here." }}</p>{% endfor %}
+      {% if col.more %}<a class="column-more" href="?{{ 'who=' ~ show ~ '&' if show != 'all' }}done=all">Show {{ col.more }} more</a>{% endif %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% if canceled %}
+<details class="canceled-tasks">
+  <summary>{{ icon("x", 14) }}{{ canceled|length }} canceled task{{ "s" if canceled|length != 1 }}</summary>
+  <ul>{% for t in canceled %}<li><a href="/tasks/{{ t.id }}" data-task-open dir="auto">{{ t.title }}</a></li>{% endfor %}</ul>
+</details>
+{% endif %}
+{% endblock %}

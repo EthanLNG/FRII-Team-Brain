@@ -1,0 +1,64 @@
+{# Pieces of the Tasks board: a card, and the fields of the task form. Every action is a plain form,
+   so the board works without JavaScript; with it, cards drag between columns and open in a pop-up. #}
+
+{% macro hidden(t, back) %}
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ t.id }}"><input type="hidden" name="back" value="{{ back }}">
+{% endmacro %}
+
+{# Who it's for, as avatars. A shared task ticks off each person's part. #}
+{% macro people(t, size="sm") %}
+<span class="task-people">
+  {% if t.everyone %}<span class="tag everyone-tag">{{ icon("users", 13) }}Everyone</span>{% endif %}
+  {% for p in t.people %}<span class="task-person{{ ' done' if p.done }}" data-slug="{{ p.slug }}" title="{{ p.name }}{{ ' · done' if p.done }}">{{ avatar(p.name, size) }}{% if p.done %}<span class="tick">{{ icon("check", 10) }}</span>{% endif %}</span>{% endfor %}
+  {% if t.nobody %}<span class="muted small">Nobody yet</span>{% endif %}
+</span>
+{% endmacro %}
+
+{% macro card(t) %}
+<article class="task-card {{ t.status }}{{ ' mine' if t.mine }}" id="k-{{ t.id }}" data-id="{{ t.id }}" draggable="{{ 'true' if t.can_edit else 'false' }}">
+  <a class="task-title" href="/tasks/{{ t.id }}" data-task-open dir="auto">{{ t.title }}</a>
+  {% if t.notes_preview %}<p class="task-notes" dir="auto">{{ t.notes_preview }}</p>{% endif %}
+  {% if t.shared and t.parts_total %}
+  <div class="task-progress" data-done="{{ t.parts_done }}" data-total="{{ t.parts_total }}" title="{{ t.parts_done }} of {{ t.parts_total }} have done their part">
+    <span class="bar"><span style="width: {{ (100 * t.parts_done / t.parts_total)|round|int }}%"></span></span>
+    <span class="small">{{ t.parts_done }}/{{ t.parts_total }}</span>
+  </div>
+  {% endif %}
+  <footer class="task-foot">
+    {{ people(t) }}
+    <span class="task-meta">
+      {% if t.due %}<span class="due {{ t.due_state }}" title="Due {{ t.due|nice_date }}">{{ icon("calendar", 13) }}{{ t.due_label }}</span>{% endif %}
+      {% if t.comment_count %}<span class="task-count" title="{{ t.comment_count }} comment{{ 's' if t.comment_count != 1 }}">{{ icon("message", 13) }}{{ t.comment_count }}</span>{% endif %}
+    </span>
+  </footer>
+  {% if t.can_part or t.can_take or (t.can_finish and t.mine) %}
+  <div class="task-quick">
+    {% if t.can_part %}
+    <form method="post" action="/tasks/act" class="t-inline">{{ hidden(t, "board") }}<input type="hidden" name="action" value="part">
+      <button class="chip{{ ' on' if t.my_part_done }}" aria-pressed="{{ 'true' if t.my_part_done else 'false' }}">{{ icon("check", 14) }}{{ "My part's done" if t.my_part_done else "Mark my part done" }}</button>
+    </form>
+    {% elif t.can_finish and t.mine %}
+    <form method="post" action="/tasks/act" class="t-inline">{{ hidden(t, "board") }}<input type="hidden" name="action" value="move"><input type="hidden" name="status" value="done">
+      <button class="chip go">{{ icon("check", 14) }}Mark done</button>
+    </form>
+    {% endif %}
+    {% if t.can_take %}
+    <form method="post" action="/tasks/act" class="t-inline">{{ hidden(t, "board") }}<input type="hidden" name="action" value="take">
+      <button class="chip">{{ icon("plus", 14) }}Take it</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</article>
+{% endmacro %}
+
+{# Who a task is for: a chip per teammate, and Everyone. #}
+{% macro for_chips(members, chosen=[], prefix="new") %}
+<input type="hidden" name="for-set" value="1">
+<div class="for-chips" role="group" aria-label="Who it's for">
+  <label class="for-chip everyone"><input type="checkbox" name="for" value="everyone"{{ ' checked' if 'everyone' in chosen }}><span>{{ icon("users", 14) }}Everyone</span></label>
+  {% for m in members %}
+  <label class="for-chip"{% if m.mentor %} title="Mentor"{% endif %}><input type="checkbox" name="for" value="{{ m.slug }}"{{ ' checked' if m.slug in chosen }}><span>{{ avatar(m.name, "sm") }}{{ m.name.split()[0] }}{% if m.mentor %} <small>(mentor)</small>{% endif %}</span></label>
+  {% endfor %}
+</div>
+{% endmacro %}

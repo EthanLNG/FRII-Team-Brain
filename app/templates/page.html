@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% import "_comments.html" as cm with context %}
+{% import "_page_parts.html" as pp with context %}
+{% set doc_page = True %}
+{% set cover_page = paper and not paper.optional and body is not none %}
+{% block title %}{{ doc.title }} · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+{% set crumbs = doc.id.split('/') %}
+{% set words = doc.text.split()|length %}
+{% set has_toc = toc|length >= 3 %}
+{% if cover_page %}{{ pp.cover(doc, paper, open_comments, commentable) }}{% endif %}
+{% if member.restricted_mentor %}
+<div class="crumbs">
+  {% if is_meeting_page %}<a href="/meetings">Meeting summaries</a>
+  {% elif is_mentor_material or doc.id.startswith("mentor-materials/") %}<a href="/mentor-materials">Mentor materials</a>
+  {% elif paper %}<a href="/papers">Main papers</a>
+  {% elif doc.id.startswith("interviews/") %}<a href="/interviews">Interviews</a>
+  {% else %}<a href="/">Overview</a>{% endif %}
+  {{ icon("chevron-right", 14) }} <span dir="auto">{{ doc.title }}</span>
+</div>
+{% elif is_mentor_material or doc.id.startswith("mentor-materials/") %}
+<div class="crumbs"><a href="/mentor-materials">Mentor materials</a> {{ icon("chevron-right", 14) }} <span dir="auto">{{ doc.title }}</span></div>
+{% else %}
+<div class="crumbs"><a href="/browse">All pages</a>{% for i in range(crumbs|length - 1) %} {{ icon("chevron-right", 14) }} <a href="/browse/{{ crumbs[:i+1]|join('/') }}">{{ crumbs[i] }}</a>{% endfor %} {{ icon("chevron-right", 14) }} <bdi dir="ltr">{{ crumbs[-1] }}</bdi></div>
+{% endif %}
+
+<div class="reader{{ ' has-toc' if has_toc }}">
+  <article class="sheet" aria-labelledby="doc-title">
+    <header class="doc-head">
+      {% if layout and layout.facts.Date %}{% set dp = layout.facts.Date|day_parts %}<span class="date-stamp big" aria-hidden="true"><span class="m">{{ dp.month }}</span><span class="d">{{ dp.day }}</span></span>{% endif %}
+      <h1 id="doc-title" dir="auto">{% if layout and layout.title %}{{ md_inline(layout.title) }}{% else %}{{ doc.title }}{% endif %}</h1>
+      <div class="doc-facts">
+        {% if layout and layout.facts %}
+          {% if layout.facts.Date %}<span class="fact">{{ icon("calendar", 16) }}{{ layout.facts.Date|nice_date }}</span>{% endif %}
+          {% if layout.facts.Kind and not member.restricted_mentor %}<span class="tag {{ 'violet' if layout.facts.Kind == 'transcript' else 'blue' }}">{{ icon("mic" if layout.facts.Kind == "transcript" else "edit", 14) }}{{ layout.facts.Kind|capitalize }}</span>{% endif %}
+          {% if layout.facts["Added by"] %}<span class="fact">{{ icon("plus", 16) }}Added by {{ layout.facts["Added by"] }}</span>{% endif %}
+        {% else %}
+          {% if doc.metadata.owner %}<span class="fact">{{ avatar(doc.metadata.owner, "sm") }}{{ doc.metadata.owner }}</span>{% endif %}
+          {% if doc.metadata.last_changed_iso %}<span class="fact">{{ icon("clock", 16) }}Changed {{ doc.metadata.last_changed_iso|ago }}</span>{% endif %}
+        {% endif %}
+        {% if body is not none %}<span class="fact">{{ icon("book", 16) }}{{ (words / 230)|round(0, 'ceil')|int }} min read</span>{% endif %}
+        {% if locked and not member.restricted_mentor %}<span class="fact">{{ icon("lock", 16) }}Read-only</span>{% endif %}
+        {% if commentable %}<a class="fact link" href="/comments?page={{ quote(doc.id) }}">{{ icon("message", 16) }}{% if open_comments %}{{ open_comments }} open comment{{ "s" if open_comments != 1 }}{% else %}Comments{% endif %}</a>{% endif %}
+        {% if not member.restricted_mentor %}<a class="fact link" href="#evolution">{{ icon("history", 16) }}{% if layout and layout.notes %}Status and history{% else %}History{% endif %}</a>{% endif %}
+        {% if is_meeting_page and member.admin %}
+        <form class="vis-form" method="post" action="/settings/meeting-visibility" style="margin-inline-start: auto;">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="path" value="{{ doc.id }}">
+          <input type="hidden" name="visible" value="{{ '0' if meeting_mentor_visible else '1' }}">
+          <input type="hidden" name="back" value="/page/{{ quote(doc.id) }}">
+          <button type="submit" class="vis-toggle{{ ' on mentors' if meeting_mentor_visible }}" aria-pressed="{{ 'true' if meeting_mentor_visible else 'false' }}" data-label-on="Visible to mentors" data-label-off="Team only">{{ icon("users" if meeting_mentor_visible else "lock", 14) }}<span class="label">{{ "Visible to mentors" if meeting_mentor_visible else "Team only" }}</span></button>
+        </form>
+        {% elif is_meeting_page and not member.restricted_mentor %}
+        <span class="vis-pill{{ ' on mentors' if meeting_mentor_visible }}">{{ icon("users" if meeting_mentor_visible else "lock", 14) }}{{ "Visible to mentors" if meeting_mentor_visible else "Team only" }}</span>
+        {% endif %}
+      </div>
+      {% if layout and layout.caution %}<p class="caution">{{ icon("help", 16) }}<span>{{ layout.caution }}</span></p>{% endif %}
+      {% if commentable and body is not none %}<p class="comment-hint">{{ icon("message-plus", 16) }}<span>To comment on a paragraph{% if can_suggest %} or suggest a change to it{% endif %}, point at it and press the speech bubble beside it.</span></p>{% endif %}
+    </header>
+
+    {% if has_toc %}
+    <details class="toc-inline">
+      <summary>{{ icon("list", 18) }}Contents<span class="tag">{{ toc|length }}</span></summary>
+      <ol class="{{ 'counted' if numbered }}">{% for t in toc %}<li><a href="#{{ t.id }}" dir="auto">{{ t.text }}</a></li>{% endfor %}</ol>
+    </details>
+    {% endif %}
+
+    {% if layout and layout.lead %}<div class="lead"{% if commentable %} data-commentable{% endif %} dir="auto">{% if lead is not none %}{{ lead }}{% else %}{{ md(layout.lead) }}{% endif %}</div>{% endif %}
+    {% if body is not none %}<div class="prose{{ ' counted' if numbered }}"{% if commentable %} data-commentable{% endif %} dir="auto">{{ body }}</div>
+    {% elif table %}<div class="prose wide">{{ table }}</div>
+    {% else %}<div class="rawtext" dir="auto">{{ doc.text }}</div>{% endif %}
+    {% if commentable and body is not none %}<button type="button" class="comment-add" hidden aria-label="Comment on this passage" title="Comment on this passage">{{ icon("message-plus", 24) }}</button>{% endif %}
+  </article>
+  {% if commentable and body is not none %}
+  <script type="application/json" id="block-sources">{{ sources|tojson }}</script>
+  {{ pp.composer(doc, can_suggest) }}
+  {% endif %}
+
+  {% if has_toc %}
+  <aside class="toc-side">
+    <nav class="toc" aria-label="On this page">
+      <div class="toc-title">{{ icon("list", 18) }}On this page</div>
+      <ol class="{{ 'counted' if numbered }}">{% for t in toc %}<li><a href="#{{ t.id }}" dir="auto">{{ t.text }}</a></li>{% endfor %}</ol>
+      <div class="toc-more">
+        {% if commentable %}<a href="/comments?page={{ quote(doc.id) }}">{{ icon("message-plus", 16) }}Comments{% if open_comments %} ({{ open_comments }} open){% endif %}</a>{% endif %}
+        {% if can_reply %}<a href="#replies">{{ icon("message", 16) }}Replies{% if thread %} ({{ thread|length }}){% endif %}</a>{% endif %}
+        {% if not member.restricted_mentor %}<a href="#evolution">{{ icon("history", 16) }}Evolution of this page</a>{% endif %}
+      </div>
+    </nav>
+  </aside>
+  {% endif %}
+</div>
+
+<div class="after-sheet">
+  {% if loose %}
+  <section class="loose" id="changed-passages">
+    <div class="board-head"><span class="crayon orange">{{ icon("message-plus", 20) }}</span><h2>Comments on passages that changed</h2><span class="tag">{{ loose|length }}</span></div>
+    <p class="muted">These were written about passages that are no longer in the page as they were.</p>
+    {% for t in loose %}{{ cm.thread(t, "page", show_quote=True) }}{% endfor %}
+  </section>
+  {% endif %}
+  {% if can_reply %}{{ pp.replies(doc, thread, commentable) }}{% endif %}
+
+  {% if not member.restricted_mentor %}{{ pp.evolution(doc, layout, history, who_can_edit, locked) }}{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,78 @@
+{% import "_art.html" as art %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Connect your AI as a mentor · {{ brand_name|default('Team Brain') }}</title>
+  <link rel="icon" href="/static/favicon.svg?v={{ asset_version }}" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/brain.css?v={{ asset_version }}">
+</head>
+<body class="oauth-consent">
+  {{ art.network_bg() }}
+  <main class="container" aria-label="Mentor AI sign-in">
+    <header class="auth-header">
+      <a class="brand-sticker" href="/" target="_blank" rel="noopener noreferrer">{{ art.logo(30) }}<span>{{ brand_name|default('Team Brain') }}</span></a>
+      <h1>Connect your AI as a mentor</h1>
+      <p>The team's thinking, together with yours.</p>
+      <div class="auth-drawing" aria-hidden="true">{{ art.plane("auth-plane") }}</div>
+    </header>
+    <div class="auth-content">
+      <div class="info-box">
+        <p><strong>{{ client_name }}</strong> would like to connect to {{ brand_name|default('Team Brain') }}.</p>
+      </div>
+      <div class="redirect-section">
+        <span class="label">Return address for your AI app:</span>
+        <span class="value">{{ redirect_uri }}</span>
+      </div>
+      <div class="mentor-code-box">
+        <p class="mentor-code-warn">{{ icon("lock", 18) }}<span>One-time code: once your AI connects, this mentor code is permanently used and cannot be reused.</span></p>
+      </div>
+      {% if error %}
+      <p class="error" role="alert">{{ error }}</p>
+      {% endif %}
+      {% if signed_in_mentor %}
+      <form method="post" action="/mentor-oauth/login">
+        <input type="hidden" name="txn" value="{{ txn_id }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <p class="auth-next">You are signed in as <strong>{{ signed_in_mentor.name }}</strong>. Continue only if you recognize this AI app and return address above.</p>
+        <div class="button-group">
+          <button class="btn btn-approve" type="submit" name="use_session" value="1">Allow and connect as {{ signed_in_mentor.name }}</button>
+          <button class="btn ghost btn-deny" type="submit" name="action" value="deny">Cancel</button>
+        </div>
+      </form>
+      <p class="auth-next">Want to sign in as a different mentor instead?</p>
+      <details{% if error %} open{% endif %}>
+        <summary>Enter a different one-time mentor code</summary>
+        <div class="detail-box">
+          <form method="post" action="/mentor-oauth/login">
+            <input type="hidden" name="txn" value="{{ txn_id }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <label for="mentor-code-alt">Personal one-time mentor code</label>
+            <input id="mentor-code-alt" type="text" name="code" placeholder="MNT-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+            <p class="auth-next">This code is permanently used as soon as your AI connects.</p>
+            <div class="button-group">
+              <button class="btn btn-approve" type="submit" name="action" value="approve">Verify code and connect AI</button>
+            </div>
+          </form>
+        </div>
+      </details>
+      {% else %}
+      <form method="post" action="/mentor-oauth/login">
+        <input type="hidden" name="txn" value="{{ txn_id }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label for="mentor-code">Personal one-time mentor code</label>
+        <input id="mentor-code" type="text" name="code" placeholder="MNT-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus required>
+        <p class="auth-next">Continue only if you recognize this AI app and return address above.</p>
+        <div class="button-group">
+          <button class="btn btn-approve" type="submit" name="action" value="approve">Verify code and connect AI</button>
+          <button class="btn ghost btn-deny" type="submit" name="action" value="deny" formnovalidate>Cancel</button>
+        </div>
+      </form>
+      {% endif %}
+    </div>
+  </main>
+  <p class="auth-foot">You choose which AI apps can connect to {{ brand_name|default('Team Brain') }}. Cancel if you did not start this connection.</p>
+</body>
+</html>

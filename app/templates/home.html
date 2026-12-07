@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% import "_art.html" as art %}
+{% block body %}
+<section class="chalkboard hero">
+  <div class="board-text">
+    <div class="chalk-date">{{ today|nice_date }}</div>
+    <h1 class="chalk-title">Hi {{ member.name.split()[0] }}, welcome to {{ brand_name|default('Team Brain') }}</h1>
+    {{ art.squiggle("chalk-line") }}
+    <p>{{ brand_mission|default('Our shared knowledge bank for plans, research, meetings, and team memory.') }}</p>
+    <div class="actions">
+      <a class="btn" href="/papers">{{ icon("book", 18) }}Read the main papers</a>
+      {% if not ai_connected %}<a class="btn chalk" href="/connect">{{ icon("plug", 18) }}Connect your AI</a>{% endif %}
+    </div>
+  </div>
+  <div class="board-art">{{ art.rocket("hero") }}</div>
+</section>
+
+<section class="report" aria-label="Workspace overview">
+  <div class="report-head"><h2>Workspace overview</h2><span class="hand-note">Live team snapshot</span></div>
+  <div class="report-grid">
+    <a href="/browse"><span class="subject">{{ icon("file", 16) }}Pages</span><span class="num">{{ stats.pages }}</span></a>
+    <a href="/meetings"><span class="subject">{{ icon("calendar", 16) }}Meetings</span><span class="num">{{ stats.meetings }}</span></a>
+    <a href="/tasks"><span class="subject">{{ icon("kanban", 16) }}Open tasks</span><span class="num">{{ stats.open_items }}</span></a>
+    <a href="/page/memory/decisions.md"><span class="subject">{{ icon("flag", 16) }}Decisions</span><span class="num">{{ stats.decisions }}</span></a>
+  </div>
+</section>
+
+<div class="dash">
+  <div class="stack">
+    <section>
+      {{ parts.board_head("Latest meetings", "calendar", "/meetings", "All meetings", "violet") }}
+      {% if meetings %}
+      <div class="cards-2">{% for m in meetings[:4] %}{{ parts.meeting_card(m) }}{% endfor %}</div>
+      {% else %}
+      <div class="paper">{{ parts.empty("bag", "No meetings yet", "Meetings are added on the Meetings page, where the whole team, and every AI, can find them.") }}</div>
+      {% endif %}
+    </section>
+
+    <section>
+      {{ parts.board_head("The plan", "book", "/browse", "All pages", "blue") }}
+      <div class="books">{% for d in documents[:6] %}{{ parts.book(d, loop.index0) }}{% endfor %}</div>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section id="todo">
+      {{ parts.board_head("Open tasks", "kanban", "/tasks", "The board", "orange") }}
+      {% if tasks %}
+      <div class="stickies">
+        {% for t in tasks[:6] %}
+        <a class="sticky s{{ loop.index0 % 4 }}{{ ' mine' if t.mine }}" href="/tasks/{{ t.id }}">
+          <span class="box" aria-hidden="true">{% if t.my_part_done %}{{ icon("check", 16) }}{% endif %}</span>
+          <span class="text" dir="auto">{{ t.title }}<span class="sticky-meta">{{ t.for_names }}{% if t.due %} · {{ t.due_label }}{% endif %}{% if t.shared %} · {{ t.parts_done }}/{{ t.parts_total }} done{% endif %}</span></span>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="paper">{{ parts.empty("notebook", "Nothing open", "Tasks the team agrees on show up here.", "/tasks#new-task", "Add a task", compact=True) }}</div>
+      {% endif %}
+    </section>
+
+    <section>
+      {{ parts.board_head("Recent decisions", "flag", "/page/memory/decisions.md", "Open", "green") }}
+      <div class="paper ruled">
+        {% set decisions = memory|selectattr("slug", "equalto", "decisions")|first %}
+        {% if decisions["items"] %}
+        <ul class="decisions">{% for i in decisions["items"][:4] %}{{ parts.decision(i) }}{% endfor %}</ul>
+        {% else %}
+        {{ parts.empty("notebook", "No decisions recorded yet", "Ask your AI to record a decision with who decided and where.", compact=True) }}
+        {% endif %}
+      </div>
+    </section>
+
+    <section>
+      {{ parts.board_head("What's new", "activity", None, None, "pink") }}
+      <div class="paper">{{ parts.activity(changes, 8) }}</div>
+    </section>
+
+    <section>
+      {{ parts.board_head("The team", "users", "/people", "People", "violet") }}
+      <div class="nametags">
+        {% for p in people|rejectattr("mentor") %}{{ parts.nametag(p) }}{% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

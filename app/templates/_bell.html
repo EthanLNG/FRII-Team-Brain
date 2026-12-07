@@ -1,0 +1,35 @@
+{# The bell's list: what waits on you, then what happened that's about you. Used by the drop-down and
+   the notifications page. #}
+
+{% macro icon_for(kind) %}{{ icon({"mention": "at", "reply": "message", "page-comment": "message-plus", "page-reply": "message", "decided": "check-circle", "task": "kanban", "task-comment": "message", "vote": "thumbs-up", "ready": "check-circle", "due": "calendar"}.get(kind, "bell"), 16) }}{% endmacro %}
+
+{% macro item(n) %}
+<li class="bell-item {{ n.kind }}{{ ' new' if n.new }}{{ ' late' if n.late }}">
+  <a href="{{ n.url }}">
+    <span class="bell-icon">{{ icon_for(n.kind) }}</span>
+    <span class="bell-text">
+      <span dir="auto">{% if n.who %}<strong>{{ n.who }}</strong> {% endif %}{{ n.text }}</span>
+      {% if n.quote %}<span class="bell-quote" dir="auto">{{ n.quote|truncate(120) }}</span>{% endif %}
+      <span class="bell-when">{{ n.at|ago }}</span>
+    </span>
+    {% if n.new %}<span class="bell-dot" aria-label="New"></span>{% endif %}
+  </a>
+</li>
+{% endmacro %}
+
+{% macro comments_button(for_you) %}<a class="btn small bell-comments" href="/comments" title="Every comment and suggested edit. Opens on the ones for you.">{{ icon("message-plus", 17) }}Comments{% if for_you %}<span class="count" title="{{ for_you }} for you">{{ for_you }}</span>{% endif %}</a>{% endmacro %}
+
+{# The Comments screen is reached from the primary button at the top. #}
+{% macro panel(bell, limit=12) %}
+<div class="bell-head"><strong>{{ icon("bell", 16) }}About you</strong>{{ comments_button(bell.comments_for_you) }}</div>
+{% if bell.waiting %}
+<div class="bell-label">Waiting on you</div>
+<ul class="bell-list">{% for n in bell.waiting %}{{ item(n) }}{% endfor %}</ul>
+{% endif %}
+<div class="bell-label">Latest</div>
+{% if bell.notes %}
+<ul class="bell-list">{% for n in bell.notes[:limit] %}{{ item(n) }}{% endfor %}</ul>
+{% else %}
+<p class="bell-empty">Nothing yet. You'll hear here when someone mentions you, replies to you, or gives you a task.</p>
+{% endif %}
+{% endmacro %}

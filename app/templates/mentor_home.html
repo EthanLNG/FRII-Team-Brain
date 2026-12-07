@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% import "_art.html" as art %}
+{% block title %}Mentor overview · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+<section class="chalkboard hero mentor-hero">
+  <div class="board-text">
+    <div class="chalk-date">{{ today|nice_date }}</div>
+    <h1 class="chalk-title">Hi, {{ member.name.split()[0] }}</h1>
+    {{ art.squiggle("chalk-line") }}
+    <p>Welcome to {{ brand_name|default('Team Brain') }}. Choose where to start below, or explore everything else in the sidebar.</p>
+  </div>
+  <div class="board-art">{{ art.rocket("mentor-hero") }}</div>
+</section>
+
+<section class="mentor-big-grid" aria-label="Start here">
+  <a class="mentor-big-btn blue" href="/papers">
+    <span class="mb-art">{{ art.paper_art("summit", "mh-papers") }}</span>
+    <span class="mb-body">
+      <h2>Main papers</h2>
+      <span class="mb-desc">Read and comment on the team's core shared documents and strategic papers.</span>
+      <span class="mb-foot">
+        <span class="mb-count">{{ icon("book", 16) }}{{ papers_count }} paper{{ "s" if papers_count != 1 }}</span>
+        <span class="btn">Open {{ icon("arrow-right", 18) }}</span>
+      </span>
+    </span>
+  </a>
+
+  <a class="mentor-big-btn green" href="/mentor-materials">
+    <span class="mb-art">{{ art.paper_art("clipboard", "mh-materials") }}</span>
+    <span class="mb-body">
+      <h2>Mentor materials</h2>
+      <span class="mb-desc">Curated briefs, updates, and files the team shares specifically with mentors.</span>
+      <span class="mb-foot">
+        <span class="mb-count">{{ icon("sparkles", 16) }}{% if materials_count %}{{ materials_count }} item{{ "s" if materials_count != 1 }}{% else %}Shared with mentors{% endif %}</span>
+        <span class="btn">Open {{ icon("arrow-right", 18) }}</span>
+      </span>
+    </span>
+  </a>
+</section>
+{% endblock %}

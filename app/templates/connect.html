@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% import "_art.html" as art %}
+{% block title %}Connect your AI · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>Connect your AI</h1>
+    <p>Copy this prompt into the AI you already use. It knows which kind of app it is, and either connects itself or walks you through the few clicks.</p>
+  </div>
+  <div class="head-art">{{ art.plane("connect-plane") }}</div>
+</div>
+
+<section class="letter">
+  <div class="letter-bar">
+    <div><strong>The quick way: one prompt</strong><span class="small muted">Works in Claude, ChatGPT, Claude Code, Codex, Cursor and other AI apps</span></div>
+    <button class="btn" type="button" data-copy="#connect-prompt">{{ icon("copy", 18) }}<span class="label">Copy the prompt</span></button>
+  </div>
+  <pre class="letter-text" id="connect-prompt" dir="ltr">{{ prompt }}</pre>
+</section>
+
+<ol class="steps">
+  <li><span class="n">1</span><div><strong>Paste it into your AI</strong><span>A new chat, or a session in your project folder.</span></div></li>
+  <li><span class="n">2</span><div><strong>Sign in with Google</strong><span>Use the account on the team list. "Not verified" is expected: choose Continue.</span></div></li>
+  <li><span class="n">3</span><div><strong>Get your briefing</strong><span>Your AI runs brief_me and shows you around the plan.</span></div></li>
+</ol>
+
+<section class="by-hand" id="by-hand">
+  <div class="board-head"><span class="crayon orange">{{ icon("pencil", 20) }}</span><h2>Or connect it by hand</h2></div>
+  <div class="address">
+    <span class="address-label">The brain's address</span>
+    <span class="tape"><code id="mcp-url">{{ settings.mcp_url }}</code></span>
+    <button class="copy" type="button" data-copy="#mcp-url">{{ icon("copy", 14) }}<span class="label">Copy</span></button>
+  </div>
+
+  <div class="howtos">
+    <details class="howto">
+      <summary><span class="crayon violet">{{ icon("bot", 20) }}</span><span class="name">Claude<small>Web, desktop and phone</small></span><span class="chev">{{ icon("chevron-right", 18) }}</span></summary>
+      <div class="howto-body">
+        <ol>
+          <li>Open <strong>Settings → Connectors</strong> and choose <strong>Add custom connector</strong>.</li>
+          <li>Name it <em>{{ brand_name|default('Team Brain') }}</em> and paste the address above.</li>
+          <li>Choose <strong>Connect</strong>, approve the brain's page, and sign in with Google.</li>
+        </ol>
+        <p class="small muted">The free plan allows one custom connector. On a Team or Enterprise plan, an owner adds it for everyone.</p>
+      </div>
+    </details>
+    <details class="howto">
+      <summary><span class="crayon green">{{ icon("message", 20) }}</span><span class="name">ChatGPT<small>Plus or Pro, in developer mode</small></span><span class="chev">{{ icon("chevron-right", 18) }}</span></summary>
+      <div class="howto-body">
+        <ol>
+          <li>In ChatGPT's settings, open the connectors (apps) section. Under the advanced settings, turn on <strong>Developer mode</strong>. It needs a Plus or Pro plan.</li>
+          <li>Create a connector with the address above and choose <strong>OAuth</strong> sign-in.</li>
+          <li>Add the connector to a chat. ChatGPT asks you to confirm before the brain changes anything.</li>
+        </ol>
+      </div>
+    </details>
+    <details class="howto">
+      <summary><span class="crayon orange">{{ icon("terminal", 20) }}</span><span class="name">Claude Code<small>One command in your terminal</small></span><span class="chev">{{ icon("chevron-right", 18) }}</span></summary>
+      <div class="howto-body">
+        <div class="codeline"><code id="cmd-claude">claude mcp add --transport http --scope user {{ brand_slug|default('team-brain') }} {{ settings.mcp_url }}</code><button class="copy" type="button" data-copy="#cmd-claude">{{ icon("copy", 14) }}<span class="label">Copy</span></button></div>
+        <p>Then start a new session, type <code>/mcp</code>, choose <em>{{ brand_slug|default('team-brain') }}</em>, and sign in. <code>--scope user</code> makes the brain work in every folder.</p>
+      </div>
+    </details>
+    <details class="howto">
+      <summary><span class="crayon blue">{{ icon("code", 20) }}</span><span class="name">Codex, Cursor and other apps<small>Any app with remote MCP and OAuth</small></span><span class="chev">{{ icon("chevron-right", 18) }}</span></summary>
+      <div class="howto-body">
+        <p>Codex:</p>
+        <div class="codeline"><code id="cmd-codex">codex mcp add {{ brand_slug|default('team-brain') }} --url {{ settings.mcp_url }}</code><button class="copy" type="button" data-copy="#cmd-codex">{{ icon("copy", 14) }}<span class="label">Copy</span></button></div>
+        <p>Cursor: add this under <code>mcpServers</code> in <code>~/.cursor/mcp.json</code>:</p>
+        <div class="codeline"><code id="cmd-cursor">"{{ brand_slug|default('team-brain') }}": {"url": "{{ settings.mcp_url }}"}</code><button class="copy" type="button" data-copy="#cmd-cursor">{{ icon("copy", 14) }}<span class="label">Copy</span></button></div>
+        <p>Gemini CLI or any other remote MCP + OAuth client works with the same address.</p>
+      </div>
+    </details>
+  </div>
+</section>
+{% endblock %}

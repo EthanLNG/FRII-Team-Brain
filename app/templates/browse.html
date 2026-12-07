@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% import "_parts.html" as parts %}
+{% block title %}{{ listing.folder }} · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+{% set parts_ = listing.folder.split('/') %}
+{% set style = folder_style(listing.folder) %}
+{% if listing.folder != "/" %}
+<div class="crumbs"><a href="/browse">All pages</a>{% for i in range(parts_|length) %} {{ icon("chevron-right", 14) }} {% if i < parts_|length - 1 %}<a href="/browse/{{ parts_[:i+1]|join('/') }}">{{ parts_[i] }}</a>{% else %}<span>{{ parts_[i] }}</span>{% endif %}{% endfor %}</div>
+{% endif %}
+<div class="page-head">
+  {% if listing.folder != "/" %}<span class="crayon big {{ style.colour }}">{{ icon(style.icon, 24) }}</span>{% endif %}
+  <div>
+    <h1>{% if listing.folder == "/" %}All pages{% else %}{{ parts_[-1] }}{% endif %}</h1>
+    <p>{% if listing.folder == "/" %}Every page in the brain. The plan's documents are at the top level; the folders hold the team's work.{% else %}{{ style.about }}{% endif %}</p>
+  </div>
+</div>
+
+{% if listing.folders %}
+<div class="folders">
+  {% for f in listing.folders %}
+  {% set fs = folder_style(f.path) %}
+  <a class="folder-card {{ fs.colour }}" href="/browse/{{ f.path }}">
+    <span class="folder-tab" aria-hidden="true"></span>
+    <span class="folder-body">
+      <span class="crayon {{ fs.colour }}">{{ icon(fs.icon, 20) }}</span>
+      <span class="grow"><strong>{{ f.path.split('/')[-1] }}</strong><span class="about">{{ fs.about or (f.pages ~ " page" ~ ("s" if f.pages != 1 else "")) }}</span></span>
+      <span class="count-sticker">{{ f.pages }}</span>
+    </span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if listing.pages %}
+{% if listing.folders %}<div class="board-head section"><span class="crayon blue">{{ icon("book", 20) }}</span><h2>{{ "The plan's documents" if listing.folder == "/" else "Pages" }}</h2><span class="tag">{{ listing.pages|length }}</span></div>{% endif %}
+<div class="paper ruled-list{{ '' if listing.folders else ' section' }}">
+  {% for p in listing.pages %}
+  {% set side = ((p.when|ago) ~ (" · " ~ p.by if p.by else "") if p.when else "") %}
+  {{ parts.page_row(p.path, p.title, p.path ~ (" · " ~ p.summary if p.summary else ""), side ~ (" · " if side else "") ~ ((p.size / 1024)|round(1)) ~ " KB", p.locked) }}
+  {% endfor %}
+</div>
+{% elif not listing.folders %}
+<div class="paper">{{ parts.empty("notebook", "This folder is empty", "") }}</div>
+{% endif %}
+{% endblock %}

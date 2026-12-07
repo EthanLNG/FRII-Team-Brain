@@ -1,0 +1,237 @@
+{# Comments and suggested edits on passages of a page. The page view puts each passage's threads right
+   after it; the review page lists them all. Every action is a plain form, so it works without JavaScript. #}
+
+{% macro hidden(page, t, back) %}
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="path" value="{{ page }}"><input type="hidden" name="id" value="{{ t.id }}"><input type="hidden" name="back" value="{{ back }}">
+{% endmacro %}
+
+{# The writer's own tools on their comment or one of their replies: Edit opens the text for editing in
+   its place, Remove asks once. A comment others replied to stays, and says why. In the conversation
+   pop-up, convo brings the pop-up back after saving. #}
+{% macro own_tools(t, back, e=none, convo=false) %}
+{% set what = "reply" if e is not none else t.kind %}
+{% set words = (e.text if e is not none else t.text) or "" %}
+<div class="t-own">
+  <details class="t-own-edit">
+    <summary>{{ icon("edit", 14) }}{{ ("Edit the reason" if words else "Add a reason") if what == "suggestion" else "Edit" }}</summary>
+    <form method="post" action="/comments/act" class="t-form">{{ hidden(t.page, t, back) }}<input type="hidden" name="action" value="edit">
+      {%- if e is not none %}<input type="hidden" name="reply" value="{{ e.id or e.at }}">{% endif %}
+      {%- if convo %}<input type="hidden" name="convo" value="1">{% endif %}
+      <textarea name="text" dir="auto"{{ " required" if what != "suggestion" }} aria-label="Your {{ 'reason' if what == 'suggestion' else what }}"{% if what == "suggestion" %} placeholder="Why this change (optional)"{% endif %}>{{ words }}</textarea>
+      <p class="form-actions-inline"><button class="btn small" type="submit">{{ icon("check", 16) }}Save</button><button class="btn ghost small t-own-cancel" type="button">Cancel</button></p>
+    </form>
+  </details>
+  {% if e is not none or t.can_delete %}
+  <details class="t-own-remove">
+    <summary>{{ icon("trash", 14) }}Remove</summary>
+    <form method="post" action="/comments/act" class="t-form">{{ hidden(t.page, t, back) }}<input type="hidden" name="action" value="delete">
+      {%- if e is not none %}<input type="hidden" name="reply" value="{{ e.id or e.at }}">{% endif %}
+      {%- if convo and e is not none %}<input type="hidden" name="convo" value="1">{% endif %}
+      <p class="t-form-note">{{ icon("help", 14) }}Remove your {{ what }}{{ " and its place by the passage" if what != "reply" }}? The team won't see it any more.</p>
+      <p class="form-actions-inline"><button class="btn small danger" type="submit">{{ icon("trash", 16) }}Remove</button><button class="btn ghost small t-own-cancel" type="button">Keep it</button></p>
+    </form>
+  </details>
+  {% elif t.why_kept %}
+  <details class="t-own-remove kept">
+    <summary>{{ icon("trash", 14) }}Remove</summary>
+    <p class="t-form-note">{{ icon("help", 14) }}{{ t.why_kept }}</p>
+  </details>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro edited(when) %}{% if when %}<span class="t-edited" title="Edited {{ when|ago }}">edited</span>{% endif %}{% endmacro %}
+
+{% macro names(list) %}{% for n in list %}{{ n.split(" ")[0] }}{{ ", " if not loop.last }}{% endfor %}{% endmacro %}
+
+{% macro event_line(e, t=none, back="page") %}
+{% set said = {"reply": "replied", "revise": "revised the wording" ~ (", so approvals started over" if e.votes_reset else ""), "accept": ("force-accepted it as admin" if e.forced else "accepted it") ~ (" with edits" if e.edited else ""), "decline": "declined it", "resolve": "resolved it", "reopen": "reopened it"} %}
+<li class="t-event t-{{ e.type }}"{% if e.type == "reply" %} data-reply="{{ e.id or e.at }}"{% endif %}>
+  {{ avatar(e.by, "sm") }}
+  <div class="grow">
+    <div class="t-event-head"><strong>{{ e.by }}</strong>{% if e.via != "the website" %} <span class="via">via {{ e.via }}</span>{% endif %} {% if e.type != "reply" %}<span class="t-did">{{ said[e.type] }}</span>{% endif %}{{ edited(e.edited) }}<span class="when">{{ e.at|ago }}</span></div>
+    {% if e.text %}<div class="prose t-text" dir="auto">{{ md(e.text) }}</div>{% endif %}
+    {% if t is not none and e.type == "reply" and t.me and e.slug == t.me %}{{ own_tools(t, back, e, true) }}{% endif %}
+    {% if e.type == "revise" and e.was %}<details class="t-was"><summary>The wording before</summary><div class="t-diff" dir="auto">{{ e.was }}</div></details>{% endif %}
+  </div>
+</li>
+{% endmacro %}
+
+{# A thread's conversation: the first comment, then every reply and decision, and a box to reply.
+   It folds away behind a "2 replies" button. With JavaScript it opens in a pop-up over the page. #}
+{% macro conversation(t, back, suggestion) %}
+{% set replies = t.events|selectattr("type", "equalto", "reply")|list %}
+<details class="t-convo" data-thread="{{ t.id }}">
+  <summary class="chip{{ ' has-replies' if replies }}" data-reply-count="{{ replies|length }}">{{ icon("message", 15) }}{% if replies %}{{ replies|length }} {{ "reply" if replies|length == 1 else "replies" }}{% else %}Reply{% endif %}</summary>
+  <div class="convo" dir="auto">
+    <header class="convo-head">
+      <span class="convo-title">{{ icon("message", 18) }}{{ "Suggested edit" if suggestion else "Comment" }} by {{ t.by }}</span>
+      <button type="button" class="btn small convo-done">{{ icon("check", 16) }}Done</button>
+    </header>
+    <div class="convo-scroll">
+      {% if suggestion %}
+      <div class="t-change">{% if t.change.tag == "div" %}{{ t.change.marked }}{% else %}<p>{{ t.change.marked }}</p>{% endif %}</div>
+      {% elif t.passage or t.quote %}
+      <div class="t-quote">{{ md(t.passage or t.quote) }}</div>
+      {% endif %}
+      <ol class="t-events">
+        <li class="t-event t-first">
+          {{ avatar(t.by, "sm") }}
+          <div class="grow">
+            <div class="t-event-head"><strong>{{ t.by }}</strong>{% if t.ai %} <span class="via">via {{ t.via }}</span>{% endif %}{% if suggestion and not t.text %} <span class="t-did">suggested this change</span>{% endif %}{{ edited(t.edited) }}<span class="when">{{ t.at|ago }}</span></div>
+            {% if t.text %}<div class="prose t-text" dir="auto">{{ md(t.text) }}</div>{% endif %}
+            {% if t.can_edit %}{{ own_tools(t, back, none, true) }}{% endif %}
+          </div>
+        </li>
+        {% for e in t.events %}{{ event_line(e, t, back) }}{% endfor %}
+      </ol>
+    </div>
+    <form method="post" action="/comments/act" class="t-form convo-reply">{{ hidden(t.page, t, back) }}<input type="hidden" name="action" value="reply">
+      <textarea name="text" dir="auto" required placeholder="Reply to {{ t.by.split(' ')[0] }}…" aria-label="Your reply"></textarea>
+      <button class="btn small" type="submit">{{ icon("send", 16) }}Reply</button>
+    </form>
+  </div>
+</details>
+{% endmacro %}
+
+{# One thread. show_quote: also show the passage it is about (on the comments page, or when the passage changed).
+   A suggestion shown in the text has a switch to read that passage as it is, marked, or changed; clicking
+   its note takes you to the passage. On the comments page, clicking a note opens it in its page. #}
+{% macro thread(t, back, show_quote=False) %}
+{% set suggestion = t.kind == "suggestion" %}
+<article class="thread {{ 'suggestion' if suggestion else 'comment' }} {{ t.status }}{{ ' for-you' if t.for_you }}" id="t-{{ t.id }}"
+  {%- if t.at_block %} data-goto="{{ t.at_block }}"{% endif %}
+  {%- if back == "comments" %} data-href="/page/{{ quote(t.page) }}#t-{{ t.id }}"{% endif %} data-thread-id="{{ t.id }}">
+  <header class="t-head">
+    {{ avatar(t.by, "sm") }}
+    <strong>{{ t.by }}</strong>
+    {% if t.ai %}<span class="via">via {{ t.via }}</span>{% endif %}
+    <span class="tag {{ 'violet' if suggestion else 'blue' }}">{{ icon("pencil" if suggestion else "message", 13) }}{{ "Suggested edit" if suggestion else "Comment" }}</span>
+    {% if t.ai and t.is_open %}<span class="tag orange" title="Ideas from an AI stay a Proposal until the team accepts them">Proposal</span>{% endif %}
+    {% if not t.is_open %}<span class="tag {{ 'green' if t.status == 'accepted' else '' }}">{{ t.status|capitalize }}</span>{% endif %}
+    {% for r in t.for_you or [] %}<span class="tag for-you-tag">{{ icon("at", 12) }}{{ r }}</span>{% endfor %}
+    {{ edited(t.edited) }}<a class="when" href="#t-{{ t.id }}">{{ t.at|ago }}</a>
+  </header>
+
+  {% if show_quote or t.moved %}
+  <div class="t-quote" dir="auto">
+    {% if t.moved %}<span class="t-quote-note">{{ icon("history", 14) }}The passage changed since. It said:</span>{% endif %}
+    {{ md(t.passage or t.quote or "") }}
+  </div>
+  {% elif t.passage %}
+  <div class="t-quote short" dir="auto">{{ md(t.passage) }}</div>
+  {% endif %}
+
+  {% if suggestion and t.inline %}
+  <div class="t-show-row">
+    <span class="t-show-label">{{ icon("book", 16) }}Read the passage</span>
+    <div class="t-show" role="group" aria-label="Show this passage in the text as">
+      <button type="button" data-show="original" data-for="{{ t.at_block }}" aria-pressed="false">{{ icon("file", 16) }}<span class="t-show-name">Original</span><span class="t-show-hint">as the page reads now</span></button>
+      <button type="button" data-show="marked" data-for="{{ t.at_block }}" aria-pressed="true" class="on">{{ icon("pencil", 16) }}<span class="t-show-name">{{ "Removal marked" if t.removal else "Changes marked" }}</span><span class="t-show-hint">what this edit changes</span></button>
+      <button type="button" data-show="applied" data-for="{{ t.at_block }}" aria-pressed="false">{{ icon("check", 16) }}<span class="t-show-name">With changes</span><span class="t-show-hint">{{ "the passage is gone" if t.removal else "as it would read" }}</span></button>
+    </div>
+  </div>
+  {% elif suggestion %}
+  <div class="t-diff-label">{{ "Remove this passage" if t.removal else ("What changed" if t.status == "accepted" else "The suggested change") }}</div>
+  <div class="t-change" dir="auto">{% if t.change.tag == "div" %}{{ t.change.marked }}{% else %}<p>{{ t.change.marked }}</p>{% endif %}</div>
+  {% endif %}
+  {% if t.text %}<div class="prose t-text" dir="auto">{{ md(t.text) }}</div>{% endif %}
+  {% if t.can_edit %}{{ own_tools(t, back) }}{% endif %}
+  {% if t.based_on %}<p class="t-based">{{ icon("link", 14) }}Based on <a href="/page/{{ quote(t.based_on) }}" dir="auto">{{ t.based_on }}</a></p>{% endif %}
+
+  <div class="t-votes">
+    {% if suggestion and t.is_open %}<span class="t-approvals{{ ' done' if t.approved }}" data-approvals="{{ t.approvals }}" data-needed="{{ t.needed }}" title="A suggestion goes into the page with {{ t.needed }} approvals, or when an admin force-accepts it">{{ icon("check-circle", 14) }}{{ t.approvals }} of {{ t.needed }} approvals</span>{% endif %}
+    {% if t.agree %}<span class="t-vote yes">{{ icon("thumbs-up", 14) }}{{ names(t.agree) }}</span>{% endif %}
+    {% if t.disagree %}<span class="t-vote no">{{ icon("thumbs-down", 14) }}{{ names(t.disagree) }}</span>{% endif %}
+    {% if t.is_open and t.waiting %}<span class="t-vote wait">Not yet: {{ names(t.waiting) }}</span>{% endif %}
+  </div>
+
+  <div class="t-actions">
+    {{ conversation(t, back, suggestion) }}
+    {% if t.is_open %}
+    {% if t.can_vote %}
+    <form method="post" action="/comments/act" class="t-inline">{{ hidden(t.page, t, back) }}
+      <button class="chip{{ ' on' if t.mine == 'agree' }}" name="action" value="agree" aria-pressed="{{ 'true' if t.mine == 'agree' else 'false' }}">{{ icon("thumbs-up", 15) }}Agree</button>
+      <button class="chip{{ ' on no' if t.mine == 'disagree' }}" name="action" value="disagree" aria-pressed="{{ 'true' if t.mine == 'disagree' else 'false' }}">{{ icon("thumbs-down", 15) }}Disagree</button>
+    </form>
+    {% endif %}
+    {% if suggestion %}
+      {% if t.can_accept %}
+      <form method="post" action="/comments/act" class="t-inline">{{ hidden(t.page, t, back) }}
+        <button class="chip go" name="action" value="accept" title="It has {{ t.approvals }} approvals: put this text into the page">{{ icon("check", 15) }}Accept</button>
+      </form>
+      {% elif t.can_force %}
+      <form method="post" action="/comments/act" class="t-inline">{{ hidden(t.page, t, back) }}<input type="hidden" name="force" value="1">
+        <button class="chip force" name="action" value="accept" title="As admin, put this text into the page now, without {{ t.needed }} approvals">{{ icon("check", 15) }}Force accept</button>
+      </form>
+      {% endif %}
+      {% if t.can_revise %}
+      <details class="t-more t-revise"{% if t.inline %} data-for="{{ t.at_block }}"{% endif %}>
+        <summary class="chip">{{ icon("edit", 15) }}Revise the wording</summary>
+        <form method="post" action="/comments/act" class="t-form">{{ hidden(t.page, t, back) }}<input type="hidden" name="action" value="revise">
+          <p class="t-form-note t-revise-inplace" hidden>{{ icon("pencil", 14) }}Edit the suggested text right in the page.</p>
+          <textarea name="new_text" dir="auto" class="t-edit" aria-label="The suggestion's new wording">{{ t.new }}</textarea>
+          <input type="text" name="text" dir="auto" placeholder="What you changed (optional)" aria-label="What you changed">
+          <p class="t-form-note">{{ icon("help", 14) }}Approvals start over, because people agreed to the old wording.</p>
+          <p class="form-actions-inline"><button class="btn small" type="submit">{{ icon("edit", 16) }}Save the new wording</button><button class="btn ghost small t-revise-cancel" type="button">Cancel</button></p>
+        </form>
+      </details>
+      {% endif %}
+      {% if t.can_force %}
+      <details class="t-more">
+        <summary class="chip force">{{ icon("pencil", 15) }}Edit, then force accept</summary>
+        <form method="post" action="/comments/act" class="t-form">{{ hidden(t.page, t, back) }}<input type="hidden" name="action" value="accept"><input type="hidden" name="force" value="1">
+          <textarea name="new_text" dir="auto" class="t-edit" aria-label="The text to put in the page">{{ t.new }}</textarea>
+          <input type="text" name="text" dir="auto" placeholder="What you changed (optional)" aria-label="What you changed">
+          <p class="t-form-note">{{ icon("help", 14) }}As admin, this puts your version into the page now, whatever the approvals.</p>
+          <button class="btn small" type="submit">{{ icon("check", 16) }}Force accept my version</button>
+        </form>
+      </details>
+      {% endif %}
+      <details class="t-more">
+        <summary class="chip">{{ icon("x", 15) }}Decline</summary>
+        <form method="post" action="/comments/act" class="t-form">{{ hidden(t.page, t, back) }}<input type="hidden" name="action" value="decline">
+          <input type="text" name="text" dir="auto" placeholder="Why (optional)" aria-label="Why you decline it">
+          <button class="btn small ghost" type="submit">{{ icon("x", 16) }}Decline</button>
+        </form>
+      </details>
+    {% else %}
+      <form method="post" action="/comments/act" class="t-inline">{{ hidden(t.page, t, back) }}
+        <button class="chip go" name="action" value="resolve" title="Mark it handled">{{ icon("check", 15) }}Resolve</button>
+      </form>
+    {% endif %}
+    {% elif t.can_reopen %}
+    <form method="post" action="/comments/act" class="t-inline">{{ hidden(t.page, t, back) }}
+      <button class="chip" name="action" value="reopen">{{ icon("history", 15) }}Reopen</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if t.is_open and t.why_not %}<p class="t-why">{{ icon("help", 14) }}{{ t.why_not }}</p>{% endif %}
+</article>
+{% endmacro %}
+
+{# A passage's threads on the page: open ones in full, closed ones folded away. Two or more open ones
+   stack up, the one written on last on top, with the others' edges showing under it; the stack opens
+   while its passage is highlighted (brain.js). Without JavaScript they are all shown. #}
+{% macro thread_list(threads, back) %}
+{% set open = threads|selectattr("is_open")|list %}
+{% set closed = threads|rejectattr("is_open")|list %}
+{% set stacked = open|length >= 2 %}
+{% if stacked %}{% set open = open|sort(attribute="last_at", reverse=True) %}{% endif %}
+<div class="threads{{ ' t-stack folded' if stacked }}" data-open="{{ open|length }}">
+  {% for t in open %}{{ thread(t, back) }}
+  {%- if stacked and loop.first %}
+  {% set rest = open[1:] %}{% set who = rest|map(attribute="by")|unique|list %}
+  <button type="button" class="stack-more" aria-expanded="false" title="Show all {{ open|length }} comments on this passage">
+    <span class="stack-faces">{% for n in who[:3] %}{{ avatar(n, "sm") }}{% endfor %}</span>
+    <span class="stack-label">{{ rest|length }} more on this passage</span><span class="stack-who">{{ names(who) }}</span>
+  </button>
+  {%- endif %}{% endfor %}
+  {% if closed %}
+  <details class="t-closed">
+    <summary>{{ icon("check-circle", 14) }}{{ closed|length }} closed comment{{ "s" if closed|length != 1 }}</summary>
+    {% for t in closed %}{{ thread(t, back) }}{% endfor %}
+  </details>
+  {% endif %}
+</div>
+{% endmacro %}

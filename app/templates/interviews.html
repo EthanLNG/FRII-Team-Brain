@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% import "_art.html" as art %}
+{% import "_parts.html" as parts %}
+{% import "_outreach.html" as ox with context %}
+{% block title %}Interviews · {{ brand_name|default('Team Brain') }}{% endblock %}
+{% block body %}
+<div class="page-head">
+  <div>
+    <h1>Interviews</h1>
+    <p>Everyone we've interviewed, who on the team was there, and what each conversation taught us about the plan. Every change is signed and kept in the interviews log.</p>
+  </div>
+  {% if not member.restricted_mentor %}<div class="actions"><a class="btn" href="#new-interview" data-open-form="new-interview">{{ icon("plus", 18) }}Add an interview</a></div>{% endif %}
+</div>
+
+<section class="iv-brief" aria-label="Interview guides and purpose">
+  {% if interview_guides %}
+  <div class="iv-guides{{ ' single' if interview_guides|length == 1 }}">
+    {% for g in interview_guides %}
+    <a class="paper-card iv-hyp-card {{ g.colour }}" href="/page/{{ quote(g.path) }}">
+      <span class="pc-art">
+        {{ art.paper_art(g.art, "iv-guide-" ~ loop.index) }}
+      </span>
+      <span class="pc-body">
+        <span class="pc-kicker">{{ g.kicker }}</span>
+        <h2 dir="auto">{{ g.title }}</h2>
+        <span class="pc-about">{{ g.about }}</span>
+        <span class="pc-foot">
+          <span class="fact">{{ icon("clock", 16) }}{{ (g.words / 230)|round(0, 'ceil')|int }} min read</span>
+          {% if g.when %}<span class="fact"{% if g.by %} title="Changed by {{ g.by }}"{% endif %}>{{ icon("history", 16) }}Changed {{ g.when|ago }}</span>{% endif %}
+          <span class="btn small">Read{{ icon("arrow-right", 16) }}</span>
+        </span>
+      </span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <p class="iv-purpose">
+    {{ icon("bulb", 18) }}
+    <span><strong>What these interviews are for:</strong> {{ interview_purpose|default('Hearing honest, unbiased perspectives first, building a warm network, and testing our core assumptions with real evidence.') }}</span>
+  </p>
+</section>
+
+{% if any_interviews %}
+<div class="stat-strip">
+  <div class="stat"><strong>{{ stats.interviews }}</strong><span>interview{{ "s" if stats.interviews != 1 }}</span></div>
+  <div class="stat"><strong>{{ stats.people }}</strong><span>{{ "people" if stats.people != 1 else "person" }} interviewed</span></div>
+  <div class="stat"><strong>{{ stats.insights }}</strong><span>insight{{ "s" if stats.insights != 1 }}</span></div>
+</div>
+
+<nav class="filter-tabs" aria-label="Which interviews">
+  <a class="chip{{ ' on' if not group and not person }}" href="/interviews">All</a>
+  {% for g in groups %}<a class="chip{{ ' on' if group == g }}" href="/interviews?group={{ g|urlencode }}">{{ g }}</a>{% endfor %}
+  {% for m in members %}
+  <a class="chip person-chip{{ ' on' if person == m.slug }}" href="/interviews?who={{ m.slug }}" title="Interviews {{ m.name }} took part in">{{ avatar(m.name, "sm") }}{{ m.name.split()[0] }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+
+{% if not member.restricted_mentor %}
+<details class="paper new-task" id="new-interview">
+  <summary class="new-task-summary">{{ icon("plus", 18) }}Add an interview</summary>
+  <form method="post" action="/interviews/new" class="task-form" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {{ ox.interview_fields({}, members, all_groups, today) }}
+    <p class="form-actions"><button class="btn" type="submit">{{ icon("plus", 18) }}Add the interview</button></p>
+  </form>
+</details>
+{% endif %}
+
+{% if interviews %}
+<div class="interview-list">{% for i in interviews %}{{ ox.interview_card(i) }}{% endfor %}</div>
+{% elif any_interviews %}
+<div class="paper">{{ parts.empty("notebook", "No interviews match", "Try another filter.", compact=True) }}</div>
+{% else %}
+<div class="paper">{{ parts.empty("bag", "No interviews yet", "The team has not logged any interviews yet." if member.restricted_mentor else "Add the first one: who you spoke to, their job title, who on the team was there, and what you learned.", "#new-interview" if not member.restricted_mentor else None, "Add an interview") }}</div>
+{% endif %}
+{% endblock %}
