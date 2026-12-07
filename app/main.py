@@ -108,7 +108,7 @@ def create_app(settings: Settings | None = None):
             SessionMiddleware,
             secret_key=settings.session_secret,
             session_cookie="team_brain",
-            max_age=30 * 24 * 3600,
+            max_age=90 * 24 * 3600,
             same_site="lax",
             https_only=not settings.dev_mode,
         ),

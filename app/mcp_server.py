@@ -178,6 +178,9 @@ def team_check(team: Team, *, brand_name: str = "Team Brain"):
     return check
 
 
+OAUTH_SESSION_TTL = 90 * 24 * 3600  # 3 months (90 days)
+
+
 def build_auth(settings: Settings, store: AsyncKeyValue) -> BrainGoogleProvider:
     return BrainGoogleProvider(
         client_id=settings.google_client_id,
@@ -188,6 +191,10 @@ def build_auth(settings: Settings, store: AsyncKeyValue) -> BrainGoogleProvider:
         client_storage=FernetEncryptionWrapper(
             key_value=store, fernet=Fernet(settings.storage_encryption_key)
         ),
+        fastmcp_access_token_expiry_seconds=OAUTH_SESSION_TTL,
+        fallback_refresh_token_expiry_seconds=OAUTH_SESSION_TTL,
+        token_expiry_threshold_seconds=300,
+        cache_ttl_seconds=300,
         brand_name=settings.brain_name,
     )
 

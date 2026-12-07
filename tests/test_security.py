@@ -746,7 +746,19 @@ def test_mentor_code_format_lockout_ttl_and_rate_limiting(web, settings):
         redirect_uris=["http://127.0.0.1:9999/cb"],
     )
     asyncio.run(provider.register_client(client_info))
-    assert (MentorOAuthProvider.CLIENTS_COLLECTION, 30 * 24 * 3600) in put_ttls
+    assert (MentorOAuthProvider.CLIENTS_COLLECTION, 90 * 24 * 3600) in put_ttls
+    assert MentorOAuthProvider.TOKEN_TTL == 90 * 24 * 3600
+    assert MentorOAuthProvider.REFRESH_TTL == 90 * 24 * 3600
+
+    # Verify team Google OAuth provider is also configured for 90-day (3-month) tokens.
+    from cryptography.fernet import Fernet
+    from dataclasses import replace as dc_replace
+    from app.mcp_server import OAUTH_SESSION_TTL, build_auth
+    prod_settings = dc_replace(settings, storage_encryption_key=Fernet.generate_key().decode())
+    google_auth = build_auth(prod_settings, MemoryStore())
+    assert OAUTH_SESSION_TTL == 90 * 24 * 3600
+    assert google_auth._fastmcp_access_token_expiry_seconds == 90 * 24 * 3600
+    assert google_auth._fallback_refresh_token_expiry_seconds == 90 * 24 * 3600
 
     # 4. Per-txn 5-attempt lockout on /mentor-oauth/login.
     rec = asyncio.run(web.app.state.mentors.regenerate_code("ilan", base_team=settings.team))

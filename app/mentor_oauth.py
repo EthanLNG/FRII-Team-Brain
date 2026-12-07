@@ -195,10 +195,10 @@ class MentorOAuthProvider(OAuthProvider):
     REFRESH_COLLECTION = "mentor-oauth-refresh"
 
     PREFIX = "/mentor-oauth"
-    CLIENT_TTL = 30 * 24 * 3600
+    CLIENT_TTL = 90 * 24 * 3600
     TXN_TTL = 10 * 60
     CODE_TTL = 5 * 60
-    TOKEN_TTL = 30 * 24 * 3600
+    TOKEN_TTL = 90 * 24 * 3600
     REFRESH_TTL = 90 * 24 * 3600
     MAX_LOGIN_ATTEMPTS = 5
 
@@ -669,6 +669,14 @@ class MentorOAuthProvider(OAuthProvider):
                 error="invalid_grant",
                 error_description="Mentor access has been revoked.",
             )
+
+        # Extend the registered client TTL alongside active refresh activity.
+        await self._store.put(
+            client.client_id,
+            client.model_dump(mode="json"),
+            collection=self.CLIENTS_COLLECTION,
+            ttl=self.CLIENT_TTL,
+        )
 
         next_scopes = list(scopes) if scopes else list(refresh_token.scopes) or ["mentor"]
         return await self._mint_token_pair(

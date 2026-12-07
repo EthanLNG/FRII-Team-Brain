@@ -229,8 +229,8 @@ Walk the admin through the Google Cloud Console browser clicks (making sure `$GC
    - **Audience / User Type**: **External**
    - **Contact information**: Admin's Gmail address
    - Save and finish.
-   - Leave the publishing status in **Testing** mode! (Testing mode lets only the approved Test users sign in, which keeps your team brain private without needing Google's public app verification.)
-2. Under **Audience / Test users**, click **Add users**, add the **Admin's Gmail address** now (we will add all other teammates in Step 4), and click **Save**.
+   - Under **Audience**, click **Publish App** to switch publishing status from **Testing** to **In production**! (Important: Google OAuth apps left in Testing mode expire refresh tokens every 7 days, forcing teammates to re-authenticate weekly. Because Team Brain only requests basic `openid` and `email` scopes, publishing requires no Google review, keeps teammates signed in for the full 3 months, and your server's `TEAM_JSON` allowlist still blocks anyone not on your team.)
+2. (Only if you chose to stay in Testing mode instead of publishing: under **Audience / Test users**, add the **Admin's Gmail address** now and every teammate in Step 4.)
 3. Open **APIs & Services -> Credentials** (or **Google Auth Platform -> Clients**) -> click **Create Credentials -> OAuth client ID**:
    - **Application type**: **Web application**
    - **Name**: `Team Brain Web + MCP`
