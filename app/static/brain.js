@@ -1058,7 +1058,7 @@ const setReading = (on) => {
       ? (on ? "Close article" : "Open article")
       : (on ? "Exit full screen" : "Full screen");
   }
-  try { on ? sessionStorage.setItem("frii-reading", "1") : sessionStorage.removeItem("frii-reading"); } catch {}
+  try { sessionStorage.setItem("frii-reading", on ? "1" : "0"); } catch {}
   // A main paper: opening the article starts at its top; closing it goes back to the cover.
   if (hasCover && on !== wasOn && !location.hash) window.scrollTo(0, 0);
   relayout();
@@ -1089,11 +1089,13 @@ if (fullscreenButton) {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && document.body.classList.contains("reading-mode") && !document.fullscreenElement && !event.target.closest("form, dialog")) setReading(false);
   });
-  // After a page reload, full screen comes back without the browser's own full screen.
-  let wasReading = false;
-  try { wasReading = sessionStorage.getItem("frii-reading") === "1"; } catch {}
-  if (wasReading || (hasCover && location.hash.length > 1)) setReading(true);
-  else setReading(false);
+  // Documents open in full-screen reading mode by default (unless a cover is shown or the user exited).
+  let savedReading = null;
+  try { savedReading = sessionStorage.getItem("frii-reading"); } catch {}
+  const startReading = hasCover
+    ? (savedReading === "1" || location.hash.length > 1)
+    : (savedReading !== "0");
+  setReading(startReading);
 } else {
   try { sessionStorage.removeItem("frii-reading"); } catch {}
 }
