@@ -404,12 +404,13 @@ const focusPassage = (key, card) => {
 
 // Hide comments, in the top bar next to Full screen: hides every comment and edit note on the page.
 // The choice is remembered on this computer. The button shows only on pages that have comments.
-const commentsToggle = document.querySelector(".comments-toggle");
+const getCommentsToggle = () => document.querySelector(".comments-toggle");
 let commentsHidden = false;
 try { commentsHidden = localStorage.getItem("frii-hide-comments") === "1"; } catch {}
 const applyCommentsHidden = () => {
   const any = Boolean(document.querySelector(".threads"));
   document.body.classList.toggle("hide-comments", commentsHidden && any);
+  const commentsToggle = getCommentsToggle();
   if (!commentsToggle) return;
   commentsToggle.hidden = !any;
   commentsToggle.setAttribute("aria-pressed", String(commentsHidden));
@@ -442,14 +443,13 @@ const switchComments = async (hiding) => {
     setTimeout(() => { if (run === switching) document.body.classList.remove("comments-arriving"); }, 560);
   }
 };
-if (commentsToggle) {
-  commentsToggle.addEventListener("click", () => {
-    commentsHidden = !commentsHidden;
-    try { localStorage.setItem("frii-hide-comments", commentsHidden ? "1" : "0"); } catch {}
-    if (commentsHidden) closePeek();
-    switchComments(commentsHidden);
-  });
-}
+document.addEventListener("click", (event) => {
+  if (!event.target.closest(".comments-toggle")) return;
+  commentsHidden = !commentsHidden;
+  try { localStorage.setItem("frii-hide-comments", commentsHidden ? "1" : "0"); } catch {}
+  if (commentsHidden) closePeek();
+  switchComments(commentsHidden);
+});
 
 // Comments on passages. Point at a paragraph and a speech bubble shows in the margin beside it; press it
 // and a small form opens under the paragraph, to comment or to suggest a change. A change is made by
@@ -1048,25 +1048,28 @@ if (document.fonts) document.fonts.ready.then(relayout);
 
 // The Full screen button, in the top bar of every document: the page alone, without the menus. It
 // stays on while you comment and edit; Escape or the button leaves it.
-const fullscreenButton = document.querySelector(".fullscreen-toggle");
+const getFullscreenButton = () => document.querySelector(".fullscreen-toggle");
+const hasCover = () => document.body.classList.contains("has-cover");
 const setReading = (on) => {
   const wasOn = document.body.classList.contains("reading-mode");
   document.body.classList.toggle("reading-mode", on);
+  const fullscreenButton = getFullscreenButton();
   if (fullscreenButton) {
     fullscreenButton.setAttribute("aria-pressed", String(on));
-    fullscreenButton.querySelector(".label").textContent = hasCover
-      ? (on ? "Close article" : "Open article")
-      : (on ? "Exit full screen" : "Full screen");
+    const label = fullscreenButton.querySelector(".label");
+    if (label) {
+      label.textContent = hasCover()
+        ? (on ? "Close article" : "Open article")
+        : (on ? "Exit full screen" : "Full screen");
+    }
   }
   try { sessionStorage.setItem("frii-reading", on ? "1" : "0"); } catch {}
   // A main paper: opening the article starts at its top; closing it goes back to the cover.
-  if (hasCover && on !== wasOn && !location.hash) window.scrollTo(0, 0);
+  if (hasCover() && on !== wasOn && !location.hash) window.scrollTo(0, 0);
   relayout();
   // The interactive page's comment column measures itself again once it shows.
   if (on !== wasOn && document.body.classList.contains("has-frame")) window.dispatchEvent(new Event("resize"));
 };
-// A main paper's page opens on its cover; Open article (or the top bar's button) reads it in full screen.
-const hasCover = document.body.classList.contains("has-cover");
 const toggleReading = async (on) => {
   setReading(on);
   try {
@@ -1075,42 +1078,51 @@ const toggleReading = async (on) => {
   } catch {}
 };
 document.addEventListener("click", (event) => {
-  if (event.target.closest("[data-open-article]")) toggleReading(true);
+  if (event.target.closest("[data-open-article]")) { toggleReading(true); return; }
+  if (event.target.closest(".fullscreen-toggle")) {
+    toggleReading(!document.body.classList.contains("reading-mode"));
+  }
 });
-// A link into the article (a comment, a heading, the history) opens it first.
-if (hasCover) {
-  window.addEventListener("hashchange", () => {
-    if (location.hash.length > 1 && !document.body.classList.contains("reading-mode")) setReading(true);
-  });
-}
-if (fullscreenButton) {
-  fullscreenButton.addEventListener("click", () => toggleReading(!document.body.classList.contains("reading-mode")));
-  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) setReading(false); });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && document.body.classList.contains("reading-mode") && !document.fullscreenElement && !event.target.closest("form, dialog")) setReading(false);
-  });
-  // Documents open in full-screen reading mode by default (unless a cover is shown or the user exited).
-  let savedReading = null;
-  try { savedReading = sessionStorage.getItem("frii-reading"); } catch {}
-  const startReading = hasCover
-    ? (savedReading === "1" || location.hash.length > 1)
-    : (savedReading !== "0");
-  setReading(startReading);
-} else {
-  try { sessionStorage.removeItem("frii-reading"); } catch {}
-}
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement && getFullscreenButton()) setReading(false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && getFullscreenButton() && document.body.classList.contains("reading-mode") && !document.fullscreenElement && !event.target.closest("form, dialog")) {
+    setReading(false);
+  }
+});
+window.addEventListener("hashchange", () => {
+  if (hasCover() && location.hash.length > 1 && !document.body.classList.contains("reading-mode")) setReading(true);
+});
+
+const initReadingMode = () => {
+  if (getFullscreenButton()) {
+    // Documents open in full-screen reading mode by default (unless a cover is shown or the user exited).
+    let savedReading = null;
+    try { savedReading = sessionStorage.getItem("frii-reading"); } catch {}
+    const startReading = hasCover()
+      ? (savedReading === "1" || location.hash.length > 1)
+      : (savedReading !== "0");
+    setReading(startReading);
+  } else {
+    document.body.classList.remove("reading-mode", "read-markers", "read-fit", "read-alone");
+    try { sessionStorage.removeItem("frii-reading"); } catch {}
+  }
+};
+initReadingMode();
 
 // Text size in full screen: 120% to start, smaller and bigger in steps of 10%, from 70% to 200%, the
-// page always in the middle. Remembered on this computer. Keys: + and − (or =), 0 for 120%.
+// page always in the middle. Remembered on this computer. Keys: + and - (or =), 0 for 120%.
 const ZOOMS = [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 2];
 const ZOOM_DEFAULT = 1.2;
 const ZOOM_KEY = "frii-read-size";
-const zoomTools = document.querySelector(".zoom-tools");
+const getZoomTools = () => document.querySelector(".zoom-tools");
 let zoomAt = ZOOMS.indexOf(ZOOM_DEFAULT);
 const setZoom = (index, remember = true) => {
   zoomAt = Math.max(0, Math.min(ZOOMS.length - 1, index));
   const z = ZOOMS[zoomAt];
   document.body.style.setProperty("--read-zoom", String(z));
+  const zoomTools = getZoomTools();
   if (zoomTools) {
     zoomTools.querySelector(".zoom-level").textContent = `${Math.round(z * 100)}%`;
     zoomTools.querySelector('[data-zoom="-1"]').disabled = zoomAt === 0;
@@ -1119,31 +1131,96 @@ const setZoom = (index, remember = true) => {
   if (remember) try { localStorage.setItem(ZOOM_KEY, String(z)); } catch {}
   relayout();
 };
-if (zoomTools) {
+const stepZoom = (by) => {
+  // Keep the passage at the middle of the screen where it was.
+  const middle = window.innerHeight / 2;
+  const at = document.elementFromPoint(window.innerWidth / 2, middle)?.closest("[data-block], h1, h2, h3, p, li");
+  const before = at ? at.getBoundingClientRect().top : null;
+  setZoom(by === 0 ? ZOOMS.indexOf(ZOOM_DEFAULT) : zoomAt + by);
+  if (at) requestAnimationFrame(() => requestAnimationFrame(() => window.scrollBy(0, at.getBoundingClientRect().top - before)));
+};
+const initZoom = () => {
+  if (!getZoomTools()) return;
   let saved = ZOOM_DEFAULT;
   try { saved = Number(localStorage.getItem(ZOOM_KEY)) || ZOOM_DEFAULT; } catch {}
   setZoom(ZOOMS.includes(saved) ? ZOOMS.indexOf(saved) : ZOOMS.indexOf(ZOOM_DEFAULT), false);
-  const step = (by) => {
-    // Keep the passage at the middle of the screen where it was.
-    const middle = window.innerHeight / 2;
-    const at = document.elementFromPoint(window.innerWidth / 2, middle)?.closest("[data-block], h1, h2, h3, p, li");
-    const before = at ? at.getBoundingClientRect().top : null;
-    setZoom(by === 0 ? ZOOMS.indexOf(ZOOM_DEFAULT) : zoomAt + by);
-    if (at) requestAnimationFrame(() => requestAnimationFrame(() => window.scrollBy(0, at.getBoundingClientRect().top - before)));
-  };
-  zoomTools.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-zoom]");
-    if (button) step(Number(button.dataset.zoom));
-  });
-  document.addEventListener("keydown", (event) => {
-    if (!document.body.classList.contains("reading-mode") || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false]), dialog")) return;
-    const by = { "+": 1, "=": 1, "-": -1, "−": -1, "0": 0 }[event.key];
-    if (by === undefined) return;
-    event.preventDefault();
-    step(by);
-  });
-}
+};
+initZoom();
+document.addEventListener("click", (event) => {
+  const button = event.target.closest(".zoom-tools [data-zoom]");
+  if (button) stepZoom(Number(button.dataset.zoom));
+});
+document.addEventListener("keydown", (event) => {
+  if (!getZoomTools() || !document.body.classList.contains("reading-mode") || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false]), dialog")) return;
+  const by = { "+": 1, "=": 1, "-": -1, "\u2212": -1, "0": 0 }[event.key];
+  if (by === undefined) return;
+  event.preventDefault();
+  stepZoom(by);
+});
+
+// Clicking any internal /page/... link enters true browser fullscreen (hiding browser tabs & chrome)
+// using the click's user activation, and swaps the document in place so the browser stays fullscreen.
+const openPageInTrueFullscreen = async (url) => {
+  const reqFs = (document.documentElement.requestFullscreen && !document.fullscreenElement)
+    ? document.documentElement.requestFullscreen().catch(() => {})
+    : null;
+  document.body.style.cursor = "progress";
+  try {
+    const response = await fetch(url.pathname + url.search, { credentials: "same-origin" });
+    if (!response.ok) { window.location.href = url.href; return; }
+    const finalUrl = new URL(response.url || url.href, window.location.href);
+    if (finalUrl.origin !== window.location.origin || !finalUrl.pathname.startsWith("/page/")) {
+      window.location.href = finalUrl.href;
+      return;
+    }
+    const html = await response.text();
+    const fresh = new DOMParser().parseFromString(html, "text/html");
+    const main = fresh.querySelector("main.content");
+    const here = document.querySelector("main.content");
+    if (!main || !here || fresh.body.classList.contains("has-frame") || !fresh.querySelector(".fullscreen-toggle")) {
+      window.location.href = finalUrl.href;
+      return;
+    }
+    const freshActions = fresh.querySelector(".topbar .actions");
+    const hereActions = document.querySelector(".topbar .actions");
+    if (freshActions && hereActions) hereActions.replaceWith(document.importNode(freshActions, true));
+    const freshNav = fresh.querySelector("aside.sidebar nav.nav");
+    const hereNav = document.querySelector("aside.sidebar nav.nav");
+    if (freshNav && hereNav) hereNav.replaceWith(document.importNode(freshNav, true));
+    document.title = fresh.title || document.title;
+    document.body.classList.toggle("has-cover", fresh.body.classList.contains("has-cover"));
+    document.body.classList.toggle("has-frame", fresh.body.classList.contains("has-frame"));
+    here.replaceWith(document.importNode(main, true));
+    history.pushState({ spaPage: true }, "", finalUrl.pathname + finalUrl.search + url.hash);
+    initZoom();
+    setReading(!hasCover() || url.hash.length > 1);
+    setUpPage();
+    if (url.hash.length > 1) showTarget(false);
+    else window.scrollTo(0, 0);
+    if (reqFs) await reqFs;
+  } catch {
+    window.location.href = url.href;
+  } finally {
+    document.body.style.cursor = "";
+  }
+};
+document.addEventListener("click", (event) => {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = event.target.closest("a[href]");
+  if (!link || link.target || link.hasAttribute("download")) return;
+  let url;
+  try { url = new URL(link.href, window.location.href); } catch { return; }
+  if (url.origin !== window.location.origin) return;
+  if (!url.pathname.startsWith("/page/")) return;
+  if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+  event.preventDefault();
+  openPageInTrueFullscreen(url);
+});
+window.addEventListener("popstate", () => {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  window.location.reload();
+});
 
 // Comment, task, outreach, reply, notification and settings forms save without leaving the page.
 // Optimistic updates paint at 0ms and reconcile cleanly when the server responds, rolling back
