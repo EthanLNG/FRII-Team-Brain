@@ -40,8 +40,8 @@
 </div>
 {% endmacro %}
 
-{# A meeting card with crisp date stamp and clean typographic metadata. #}
-{% macro meeting_card(m, admin=False, csrf='', back='/meetings', restricted_mentor=False) %}
+{# A meeting card with a small calendar-page date. quiet=True drops the word count and type label (dashboard). #}
+{% macro meeting_card(m, admin=False, csrf='', back='/meetings', restricted_mentor=False, quiet=False) %}
 {% set dp = m.date|day_parts %}
 {% if admin %}
 <div class="index-card">
@@ -74,20 +74,25 @@
     <span class="ic-meta">{{ m.date|nice_date }}{% if m.added_by %} · {{ m.added_by }}{% endif %}</span>
   </span>
   {% if m.excerpt %}<p class="excerpt" dir="auto">{{ m.excerpt }}</p>{% endif %}
+  {% if quiet %}
+  {% if m.mentor_visible and not restricted_mentor %}<div class="ic-foot"><span class="tag green">Shared with mentors</span></div>{% endif %}
+  {% else %}
   <div class="ic-foot">
     {% if not restricted_mentor %}<span class="tag {{ 'blue' if m.kind == 'transcript' else '' }}">{{ m.kind|capitalize }}</span>{% endif %}
     <span class="ic-stat">{{ "{:,}".format(m.words) }} words</span>
     {% if m.mentor_visible and not restricted_mentor %}<span class="tag green">Shared with mentors</span>{% endif %}
     {% if m.has_mentor_summary and not restricted_mentor %}<span class="tag">2 summaries</span>{% endif %}
   </div>
+  {% endif %}
 </a>
 {% endif %}
 {% endmacro %}
 
-{# One of the workspace's documents, as a clean architectural card. #}
+{# One of the workspace's documents, as a calm card with a tinted icon. #}
 {% macro book(d, n) %}
 <a class="book" href="/page/{{ quote(d.path) }}">
   <span class="book-label">
+    <span class="book-ic" aria-hidden="true">{{ icon("book-open", 18) }}</span>
     <strong dir="auto">{{ d.title }}</strong>
     {% if d.summary %}<span class="summary" dir="auto">{{ d.summary }}</span>{% endif %}
     <span class="book-foot"><span{% if d.by %} title="Changed by {{ d.by }}"{% endif %}>{{ d.when|ago or "Not yet changed" }}</span><span class="read">{{ (d.words / 230)|round(0, 'ceil')|int }} min read</span></span>
@@ -100,9 +105,9 @@
 <div class="sticky{{ ' done' if i.done }}"><span class="box" aria-hidden="true">{% if i.done %}{{ icon("check", 14) }}{% endif %}</span>{{ item_text(i.text) }}</div>
 {% endmacro %}
 
-{# A decision item with a sharp architectural micro-label. #}
+{# A decision item with a green check. #}
 {% macro decision(i) %}
-<li class="decision"><span class="stamp" aria-hidden="true">Agreed</span>{{ item_text(i.text) }}</li>
+<li class="decision"><span class="stamp" aria-hidden="true">{{ icon("check", 13) }}</span><span class="sr-only">Agreed: </span>{{ item_text(i.text) }}</li>
 {% endmacro %}
 
 {# A teammate profile card. #}
@@ -112,7 +117,8 @@
 <{{ tag }} class="nametag {{ 'big' if big }}{{ ' mentor' if p.mentor }}"{% if not big %} href="{{ '/people' if p.mentor else '/browse/people/' ~ p.slug }}"{% endif %}>
   <span class="nt-head">{% if p.mentor %}Mentor{% else %}Team member{% endif %}</span>
   <span class="nt-body">
-    <span class="nt-name">{{ p.name }}</span>
+    {{ avatar(p.name, "lg") }}
+    <span class="nt-name">{{ p.name if big else p.name.split()[0] }}</span>
     {% if big %}
     {% if p.mentor %}
     <span class="nt-path"><span class="tag blue mentor-tag">Mentor</span></span>
@@ -123,7 +129,7 @@
     {% endif %}
     <span class="nt-foot">{{ p.pages }} page{{ "s" if p.pages != 1 }} · {{ p.changes }} change{{ "s" if p.changes != 1 }}<span class="right">{% if p.last_active %}Active {{ p.last_active|ago }}{% endif %}</span></span>
     {% else %}
-    <span class="nt-meta">{% if p.last_active %}Active {{ p.last_active|ago }}{% else %}Not active yet{% endif %}</span>
+    <span class="nt-meta"{% if p.last_active %} title="Active {{ p.last_active|ago }}"{% endif %}>{% if p.last_active %}{{ p.last_active|ago }}{% else %}Not active yet{% endif %}</span>
     {% endif %}
   </span>
 </{{ tag }}>

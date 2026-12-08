@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{# A faint living network in the top right (neurons.js). #}
+{% set synapse = "ambient" %}
 {% import "_parts.html" as parts %}
 {% import "_tasks.html" as tk with context %}
 {% block title %}Tasks · {{ brand_name|default('Team Brain') }}{% endblock %}

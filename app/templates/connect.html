@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{# A faint living network in the top right (neurons.js). #}
+{% set synapse = "ambient" %}
 {% block title %}Connect your AI · {{ brand_name|default('Team Brain') }}{% endblock %}
 {% block body %}
 {% set url = mcp_url|default(settings.mcp_url) %}

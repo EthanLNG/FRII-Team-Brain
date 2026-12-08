@@ -1,135 +1,17 @@
-{# Architectural blue-on-white SVG geometry: top-right precision network backdrop and minimal 3-node emblem. #}
+{# Soft "dawn" glow behind the top of every page, and the three-node brain mark. #}
 
-{# Top-right architectural sci-fi blue blueprint network constellation. #}
 {% macro network_bg() %}
-<div class="sci-net-bg" aria-hidden="true">
-  <svg class="sci-net-svg" viewBox="0 0 820 560" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMaxYMin slice">
-    {# Concentric hairline coordinate arcs anchored in top-right corner #}
-    <g class="net-arc" stroke-linecap="butt">
-      <circle cx="802" cy="18" r="134" stroke-width="0.85"/>
-      <circle cx="802" cy="18" r="238" stroke-width="0.75" stroke-dasharray="3 7"/>
-      <circle cx="802" cy="18" r="356" stroke-width="0.75"/>
-      <circle cx="802" cy="18" r="488" stroke-width="0.75" stroke-dasharray="14 10"/>
-    </g>
-
-    {# Precision calibration ticks along inner and mid coordinate arcs #}
-    <g class="net-tick" stroke-width="0.9" stroke-linecap="square">
-      <line x1="668" y1="18" x2="676" y2="18"/>
-      <line x1="673" y1="53" x2="680" y2="51"/>
-      <line x1="687" y1="86" x2="693" y2="82"/>
-      <line x1="708" y1="114" x2="713" y2="108"/>
-      <line x1="736" y1="135" x2="740" y2="128"/>
-      <line x1="768" y1="147" x2="770" y2="140"/>
-      <line x1="564" y1="18" x2="572" y2="18"/>
-      <line x1="581" y1="106" x2="588" y2="103"/>
-      <line x1="628" y1="182" x2="634" y2="177"/>
-      <line x1="702" y1="234" x2="706" y2="227"/>
-    </g>
-
-    {# Subtle radial azimuth guides #}
-    <g class="net-guide" stroke-width="0.75">
-      <line x1="802" y1="18" x2="388" y2="92"/>
-      <line x1="802" y1="18" x2="432" y2="256"/>
-      <line x1="802" y1="18" x2="564" y2="412"/>
-    </g>
-
-    {# Secondary fine geometric triangulation mesh #}
-    <g class="net-line-fine" stroke-width="0.8" stroke-linejoin="miter">
-      <path d="M268 28 L368 74 L462 22 L560 58 L652 16 L742 48 L808 20"/>
-      <path d="M268 28 L318 134 L412 162 L368 74 L496 116 L560 58 L636 112 L652 16"/>
-      <path d="M318 134 L372 238 L468 228 L412 162 L538 196 L496 116"/>
-      <path d="M372 238 L442 326 L540 296 L468 228 L602 266 L538 196"/>
-      <path d="M442 326 L532 396 L628 358 L540 296 L678 326 L602 266"/>
-      <path d="M532 396 L644 446 L722 404 L628 358 L758 352 L678 326"/>
-      <path d="M678 326 L774 282 L814 218 L742 204 L668 236 L602 266"/>
-    </g>
-
-    {# Primary crisp engineering vector mesh #}
-    <g class="net-line-primary" stroke-width="1" stroke-linejoin="miter">
-      <path d="M462 22 L496 116 L588 144 L636 112 L742 48 L784 116 L692 158 L636 112"/>
-      <path d="M560 58 L692 158 L742 204 L784 116 L816 144"/>
-      <path d="M496 116 L538 196 L588 144 L668 236 L692 158"/>
-      <path d="M538 196 L602 266 L668 236 L742 204 L774 282 L678 326 L668 236"/>
-      <path d="M692 158 L802 18"/>
-      <path d="M588 144 L742 48"/>
-      <path d="M628 358 L758 352 L774 282"/>
-    </g>
-
-    {# Cyan precision signal vectors #}
-    <g class="net-line-cyan" stroke-width="1" stroke-linecap="butt">
-      <path d="M784 116 L692 158 L588 144 L496 116"/>
-      <path d="M742 48 L692 158 L668 236 L602 266"/>
-    </g>
-
-    {# Subtle precision crosshair reticles at 3 key coordinates #}
-    <g class="net-tick" stroke-width="0.85">
-      <path d="M692 149 V153 M692 163 V167 M683 158 H687 M697 158 H701"/>
-      <path d="M742 196 V200 M742 208 V212 M734 204 H738 M746 204 H750"/>
-      <path d="M588 136 V140 M588 148 V152 M580 144 H584 M592 144 H596"/>
-    </g>
-
-    {# Hollow precision outer coordinate rings #}
-    <g class="net-node-ring" fill="none" stroke-width="0.85">
-      <circle cx="692" cy="158" r="6"/>
-      <circle cx="588" cy="144" r="5"/>
-      <circle cx="742" cy="204" r="5.5"/>
-      <circle cx="784" cy="116" r="5"/>
-    </g>
-
-    {# Primary crisp precision vertices #}
-    <g class="net-node-primary">
-      <circle cx="692" cy="158" r="2.8"/>
-      <circle cx="742" cy="204" r="2.5"/>
-      <circle cx="784" cy="116" r="2.4"/>
-      <circle cx="742" cy="48" r="2.3"/>
-      <circle cx="668" cy="236" r="2.2"/>
-      <circle cx="678" cy="326" r="2.1"/>
-      <circle cx="496" cy="116" r="2.1"/>
-      <circle cx="602" cy="266" r="2.1"/>
-    </g>
-
-    {# Cyan accent vertices with restrained breathing signal #}
-    <g class="net-node-cyan">
-      <circle class="net-signal" cx="588" cy="144" r="2.5"/>
-      <circle class="net-signal s2" cx="636" cy="112" r="2.2"/>
-      <circle class="net-signal s3" cx="774" cy="282" r="2.2"/>
-      <circle cx="538" cy="196" r="2"/>
-      <circle cx="560" cy="58" r="1.9"/>
-    </g>
-
-    {# Peripheral micro-vertices fading outward #}
-    <g class="net-node-subtle">
-      <circle cx="462" cy="22" r="1.7"/>
-      <circle cx="368" cy="74" r="1.6"/>
-      <circle cx="412" cy="162" r="1.7"/>
-      <circle cx="468" cy="228" r="1.7"/>
-      <circle cx="540" cy="296" r="1.7"/>
-      <circle cx="628" cy="358" r="1.8"/>
-      <circle cx="758" cy="352" r="1.8"/>
-      <circle cx="318" cy="134" r="1.5"/>
-      <circle cx="372" cy="238" r="1.5"/>
-      <circle cx="442" cy="326" r="1.5"/>
-      <circle cx="532" cy="396" r="1.5"/>
-      <circle cx="644" cy="446" r="1.5"/>
-      <circle cx="722" cy="404" r="1.6"/>
-      <circle cx="652" cy="16" r="1.7"/>
-      <circle cx="268" cy="28" r="1.5"/>
-    </g>
-  </svg>
-</div>
+<div class="dawn" aria-hidden="true"></div>
 {% endmacro %}
 
-{# Minimal architectural 3-node geometric line mark. #}
+{# The project mark: a brain whose two halves hold a small network of people and their AIs,
+   joined in the middle by one shared core. One colour (currentColor). #}
 {% macro logo(size=32) %}
+{# The project mark: a brain whose threads branch out from one shared core, like the living network. #}
 <svg class="logo-art" width="{{ size }}" height="{{ size }}" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-  <g stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
-    <line x1="16" y1="6.5" x2="7.5" y2="24.5"/>
-    <line x1="16" y1="6.5" x2="25" y2="19.5"/>
-    <line x1="7.5" y1="24.5" x2="25" y2="19.5"/>
-  </g>
-  <circle cx="16" cy="6.5" r="3" fill="currentColor"/>
-  <circle cx="7.5" cy="24.5" r="2.8" fill="currentColor"/>
-  <circle cx="25" cy="19.5" r="2.8" fill="var(--paper)" stroke="currentColor" stroke-width="2"/>
+  <mask id="brain-cut-{{ size }}" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32"><rect width="32" height="32" fill="#fff"/><g stroke="#000" stroke-width="1.35" stroke-linecap="round" fill="none"><path d="M15.6 16 C13.4 15.4 12 14 11.2 11.6"/><path d="M 16.4 16 C 18.6 15.4 20 14 20.8 11.6"/><path d="M11.2 11.6 C10.6 10.4 9.4 9.6 7.8 9.4"/><path d="M 20.8 11.6 C 21.4 10.4 22.6 9.6 24.2 9.4"/><path d="M11.2 11.6 C11.4 10 12 8.6 13 7.6"/><path d="M 20.8 11.6 C 20.6 10 20 8.6 19 7.6"/><path d="M15.6 16 C13 17 10.6 17.4 8 16.6"/><path d="M 16.4 16 C 19 17 21.4 17.4 24 16.6"/><path d="M15.6 16 C13.8 18.4 13 20.6 12.8 23.4"/><path d="M 16.4 16 C 18.2 18.4 19 20.6 19.2 23.4"/><path d="M12.8 23.4 C11.4 23.6 10 23.2 8.6 22.2"/><path d="M 19.2 23.4 C 20.6 23.6 22 23.2 23.4 22.2"/></g><circle cx="16" cy="16" r="4.2" fill="#000"/></mask>
+  <g mask="url(#brain-cut-{{ size }})" fill="currentColor"><path d="M15.2 6.2 C11.4 5.2 7.6 6.6 6.2 9.8 C4.2 11 3.6 14 4.6 16.4 C3.8 19 4.8 21.8 7 23 C7.8 25.6 10.8 27.2 13.4 26.4 C14.2 26.6 14.8 26.4 15.2 26 Z"/><path d="M 16.8 6.2 C 20.6 5.2 24.4 6.6 25.8 9.8 C 27.8 11 28.4 14 27.4 16.4 C 28.2 19 27.2 21.8 25 23 C 24.2 25.6 21.2 27.2 18.6 26.4 C 17.8 26.6 17.2 26.4 16.8 26 Z"/></g>
+  <circle cx="16" cy="16" r="2.4" fill="currentColor"/>
 </svg>
 {% endmacro %}
 
