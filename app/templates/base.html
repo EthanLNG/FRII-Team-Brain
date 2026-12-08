@@ -10,6 +10,7 @@
 <link rel="preload" href="/static/rubik.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/brain.css?v={{ asset_version }}">
 <script src="/static/brain.js?v={{ asset_version }}" defer></script>
+{% if synapse %}<script src="/static/neurons.js?v={{ asset_version }}" defer></script>{% endif %}
 {% if member %}
 <meta name="csrf-token" content="{{ csrf }}">
 <script type="application/json" id="me">{{ me_json|tojson }}</script>
@@ -25,35 +26,35 @@
 <div class="shell">
   <aside class="sidebar" id="sidebar">
     <a class="brand" href="/">
-      <span class="brand-mark">{{ art.logo(24) }}</span>
+      <span class="brand-mark">{{ art.logo(32) }}</span>
       <span class="brand-label"><strong>{{ brand_name|default('Team Brain') }}</strong><small>{{ brand_tagline|default('Shared Team Workspace') }}</small></span>
     </a>
     <nav class="nav" aria-label="Main">
       {% set paper_sections = papers|map(attribute="path")|list %}
       {% if member.restricted_mentor %}
-      <a class="nav-item {{ 'active' if section == 'home' }}" href="/">{{ icon("home", 17) }}<span>Overview</span></a>
-      <a class="nav-item {{ 'active' if section == 'papers' or section.startswith('doc:papers/') or (section.startswith('doc:') and section[4:] in paper_sections) }}" href="/papers">{{ icon("book", 17) }}<span>Main papers</span></a>
-      <a class="nav-item {{ 'active' if section == 'mentor-materials' }}" href="/mentor-materials">{{ icon("sparkles", 17) }}<span>Mentor materials</span>{% if nav.mentor_materials %}<span class="count">{{ nav.mentor_materials }}</span>{% endif %}</a>
-      <a class="nav-item {{ 'active' if section == 'meetings' }}" href="/meetings">{{ icon("calendar", 17) }}<span>Meeting summaries</span>{% if nav.meetings %}<span class="count">{{ nav.meetings }}</span>{% endif %}</a>
-      <a class="nav-item {{ 'active' if section == 'interviews' }}" href="/interviews">{{ icon("mic", 17) }}<span>Interviews</span></a>
-      <a class="nav-item {{ 'active' if section == 'connections' }}" href="/connections">{{ icon("network", 17) }}<span>Networking</span></a>
+      <a class="nav-item {{ 'active' if section == 'home' }}" href="/"><span class="nav-ic">{{ icon("home", 18) }}</span><span>Overview</span></a>
+      <a class="nav-item {{ 'active' if section == 'papers' or section.startswith('doc:papers/') or (section.startswith('doc:') and section[4:] in paper_sections) }}" href="/papers"><span class="nav-ic">{{ icon("book", 18) }}</span><span>Main papers</span></a>
+      <a class="nav-item {{ 'active' if section == 'mentor-materials' }}" href="/mentor-materials"><span class="nav-ic">{{ icon("sparkles", 18) }}</span><span>Mentor materials</span>{% if nav.mentor_materials %}<span class="count">{{ nav.mentor_materials }}</span>{% endif %}</a>
+      <a class="nav-item {{ 'active' if section == 'meetings' }}" href="/meetings"><span class="nav-ic">{{ icon("calendar", 18) }}</span><span>Meeting summaries</span>{% if nav.meetings %}<span class="count">{{ nav.meetings }}</span>{% endif %}</a>
+      <a class="nav-item {{ 'active' if section == 'interviews' }}" href="/interviews"><span class="nav-ic">{{ icon("mic", 18) }}</span><span>Interviews</span></a>
+      <a class="nav-item {{ 'active' if section == 'connections' }}" href="/connections"><span class="nav-ic">{{ icon("network", 18) }}</span><span>Networking</span></a>
       <div class="nav-label">Your AI</div>
-      <a class="nav-item {{ 'active' if section == 'connect' }}" href="/connect">{{ icon("plug", 17) }}<span>Connect your AI</span></a>
+      <a class="nav-item {{ 'active' if section == 'connect' }}" href="/connect"><span class="nav-ic">{{ icon("plug", 18) }}</span><span>Connect your AI</span></a>
       {% else %}
-      <a class="nav-item {{ 'active' if section == 'home' }}" href="/">{{ icon("home", 17) }}<span>Dashboard</span></a>
-      <a class="nav-item {{ 'active' if section == 'tasks' }}" href="/tasks">{{ icon("kanban", 17) }}<span>Tasks</span>{% if nav.my_tasks %}<span class="count" title="Open tasks for you">{{ nav.my_tasks }}</span>{% endif %}</a>
-      <a class="nav-item {{ 'active' if section == 'papers' or section.startswith('doc:papers/') or (section.startswith('doc:') and section[4:] in paper_sections) }}" href="/papers">{{ icon("book", 17) }}<span>Main papers</span></a>
-      <a class="nav-item {{ 'active' if section == 'meetings' }}" href="/meetings">{{ icon("calendar", 17) }}<span>Meetings</span>{% if nav.meetings %}<span class="count">{{ nav.meetings }}</span>{% endif %}</a>
-      <a class="nav-item {{ 'active' if section == 'mentor-materials' }}" href="/mentor-materials">{{ icon("sparkles", 17) }}<span>Mentor materials</span>{% if nav.mentor_materials %}<span class="count">{{ nav.mentor_materials }}</span>{% endif %}</a>
-      <a class="nav-item {{ 'active' if section == 'interviews' }}" href="/interviews">{{ icon("mic", 17) }}<span>Interviews</span></a>
-      <a class="nav-item {{ 'active' if section == 'connections' }}" href="/connections">{{ icon("network", 17) }}<span>Networking</span></a>
-      <a class="nav-item {{ 'active' if section == 'people' }}" href="/people">{{ icon("users", 17) }}<span>People</span></a>
+      <a class="nav-item {{ 'active' if section == 'home' }}" href="/"><span class="nav-ic">{{ icon("home", 18) }}</span><span>Dashboard</span></a>
+      <a class="nav-item {{ 'active' if section == 'tasks' }}" href="/tasks"><span class="nav-ic">{{ icon("kanban", 18) }}</span><span>Tasks</span>{% if nav.my_tasks %}<span class="count" title="Open tasks for you">{{ nav.my_tasks }}</span>{% endif %}</a>
+      <a class="nav-item {{ 'active' if section == 'papers' or section.startswith('doc:papers/') or (section.startswith('doc:') and section[4:] in paper_sections) }}" href="/papers"><span class="nav-ic">{{ icon("book", 18) }}</span><span>Main papers</span></a>
+      <a class="nav-item {{ 'active' if section == 'meetings' }}" href="/meetings"><span class="nav-ic">{{ icon("calendar", 18) }}</span><span>Meetings</span>{% if nav.meetings %}<span class="count">{{ nav.meetings }}</span>{% endif %}</a>
+      <a class="nav-item {{ 'active' if section == 'mentor-materials' }}" href="/mentor-materials"><span class="nav-ic">{{ icon("sparkles", 18) }}</span><span>Mentor materials</span>{% if nav.mentor_materials %}<span class="count">{{ nav.mentor_materials }}</span>{% endif %}</a>
+      <a class="nav-item {{ 'active' if section == 'interviews' }}" href="/interviews"><span class="nav-ic">{{ icon("mic", 18) }}</span><span>Interviews</span></a>
+      <a class="nav-item {{ 'active' if section == 'connections' }}" href="/connections"><span class="nav-ic">{{ icon("network", 18) }}</span><span>Networking</span></a>
+      <a class="nav-item {{ 'active' if section == 'people' }}" href="/people"><span class="nav-ic">{{ icon("users", 18) }}</span><span>People</span></a>
       <div class="nav-label">Your AI</div>
-      <a class="nav-item {{ 'active' if section == 'connect' }}" href="/connect">{{ icon("plug", 17) }}<span>Connect your AI</span></a>
-      <a class="nav-item {{ 'active' if section == 'doc:BRAIN.md' }}" href="/page/BRAIN.md">{{ icon("lock", 17) }}<span>The brain's rules</span></a>
+      <a class="nav-item {{ 'active' if section == 'connect' }}" href="/connect"><span class="nav-ic">{{ icon("plug", 18) }}</span><span>Connect your AI</span></a>
+      <a class="nav-item {{ 'active' if section == 'doc:BRAIN.md' }}" href="/page/BRAIN.md"><span class="nav-ic">{{ icon("lock", 18) }}</span><span>The brain's rules</span></a>
       {% if member.admin %}
       <div class="nav-label">Admin</div>
-      <a class="nav-item {{ 'active' if section == 'settings' }}" href="/settings">{{ icon("settings", 17) }}<span>Settings</span></a>
+      <a class="nav-item {{ 'active' if section == 'settings' }}" href="/settings"><span class="nav-ic">{{ icon("settings", 18) }}</span><span>Settings</span></a>
       {% endif %}
       {% endif %}
     </nav>
@@ -93,6 +94,7 @@
         {% endif %}
       </div>
     </header>
+    {% if synapse %}<canvas class="synapse {{ synapse }}" aria-hidden="true"{% if synapse_hubs %} data-hubs="{{ synapse_hubs }}"{% endif %}></canvas>{% endif %}
     <main class="content">{% block body %}{% endblock %}</main>
   </div>
 </div>

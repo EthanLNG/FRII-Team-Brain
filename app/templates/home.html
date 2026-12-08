@@ -1,9 +1,12 @@
 {% extends "base.html" %}
+{# The living network behind the top right corner (neurons.js), one hub per teammate. #}
+{% set synapse = "hero" %}
+{% set synapse_hubs = (people|rejectattr("mentor")|list|length) or 4 %}
 {% import "_parts.html" as parts %}
 {% block body %}
 <section class="hero-header">
   <div class="hero-date">{{ today|nice_date }}</div>
-  <h1>Hi {{ member.name.split()[0] }}, welcome to {{ brand_name|default('Team Brain') }}</h1>
+  <h1>Hi {{ member.name.split()[0] }}, welcome to <span class="brand-word">{{ brand_name|default('Team Brain') }}</span></h1>
   <p>{{ brand_mission|default('Our shared knowledge bank for plans, research, meetings, and team memory.') }}</p>
   <div class="actions">
     <a class="btn" href="/papers">Main papers {{ icon("arrow-right", 16) }}</a>
@@ -25,7 +28,7 @@
     <section>
       {{ parts.board_head("Latest meetings", None, "/meetings", "All meetings") }}
       {% if meetings %}
-      <div class="cards-2">{% for m in meetings[:4] %}{{ parts.meeting_card(m) }}{% endfor %}</div>
+      <div class="cards-2">{% for m in meetings[:2] %}{{ parts.meeting_card(m, quiet=True) }}{% endfor %}</div>
       {% else %}
       <div class="paper">{{ parts.empty("bag", "No meetings yet", "Meetings are added on the Meetings page, where the whole team and every AI can find them.") }}</div>
       {% endif %}
@@ -33,7 +36,7 @@
 
     <section>
       {{ parts.board_head("Papers", None, "/papers", "All papers") }}
-      <div class="books">{% for d in documents[:6] %}{{ parts.book(d, loop.index0) }}{% endfor %}</div>
+      <div class="books">{% for d in documents[:4] %}{{ parts.book(d, loop.index0) }}{% endfor %}</div>
     </section>
   </div>
 
@@ -42,7 +45,7 @@
       {{ parts.board_head("Open tasks", None, "/tasks", "The board") }}
       {% if tasks %}
       <div class="stickies">
-        {% for t in tasks[:6] %}
+        {% for t in tasks[:5] %}
         <a class="sticky{{ ' mine' if t.mine }}" href="/tasks/{{ t.id }}">
           <span class="box" aria-hidden="true">{% if t.my_part_done %}{{ icon("check", 14) }}{% endif %}</span>
           <span class="text" dir="auto">{{ t.title }}<span class="sticky-meta">{{ t.for_names }}{% if t.due %} · {{ t.due_label }}{% endif %}{% if t.shared %} · {{ t.parts_done }}/{{ t.parts_total }} done{% endif %}</span></span>
@@ -59,16 +62,11 @@
       <div class="paper">
         {% set decisions = memory|selectattr("slug", "equalto", "decisions")|first %}
         {% if decisions["items"] %}
-        <ul class="decisions">{% for i in decisions["items"][:4] %}{{ parts.decision(i) }}{% endfor %}</ul>
+        <ul class="decisions">{% for i in decisions["items"][:3] %}{{ parts.decision(i) }}{% endfor %}</ul>
         {% else %}
         {{ parts.empty("notebook", "No decisions recorded yet", "Ask your AI to record a decision with who decided and where.", compact=True) }}
         {% endif %}
       </div>
-    </section>
-
-    <section>
-      {{ parts.board_head("What's new") }}
-      <div class="paper">{{ parts.activity(changes, 8) }}</div>
     </section>
 
     <section>

@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{# A faint living network in the top right (neurons.js). #}
+{% set synapse = "ambient" %}
 {% import "_parts.html" as parts %}
 {% block title %}{{ "Meeting summaries" if member.restricted_mentor else "Meetings" }} · {{ brand_name|default('Team Brain') }}{% endblock %}
 {% block body %}

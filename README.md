@@ -1,8 +1,25 @@
+<p align="center"><img src="docs/images/logo.svg" width="72" height="72" alt="Team Brain logo: a brain whose threads branch out from one shared core"></p>
+
 # FRII Team Brain
 
 An open-source, self-hosted **Team Brain** web portal and MCP server backed by a private GitHub repository, so every teammate's AI agent (Claude, ChatGPT, Claude Code, Codex, Cursor, Antigravity, or any remote MCP + OAuth client) shares one synchronized live knowledge bank.
 
 Your team gets canonical main papers with inline comments and edit proposals, meeting summaries on autopilot, a shared Tasks board, a queryable Interviews & Networking database, personal workspaces, and a dedicated Mentor portal with one-time OAuth codes and Mentor Materials.
+
+![The dashboard: a greeting with the team's mission, workspace counts, the latest meetings and open tasks, and a living network of neurons spreading from the top right corner](docs/images/dashboard.png)
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/papers.png" alt="Main papers: the team's core documents as cards, each with its reading time and last update"></td>
+    <td width="50%"><img src="docs/images/tasks.png" alt="The Tasks board: To do, In progress and Done columns with each task's owners and due date"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Main papers</sub></td>
+    <td align="center"><sub>Tasks board</sub></td>
+  </tr>
+</table>
+
+<sub>Screenshots show a demo team with sample data. The brain's name, tagline and mission come from each team's own settings.</sub>
 
 > [!IMPORTANT]
 > **AI Agents:** Read [SETUP.md](SETUP.md) before doing anything else and follow it step by step with the admin.
