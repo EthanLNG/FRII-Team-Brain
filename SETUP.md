@@ -6,11 +6,17 @@ This playbook is written for **any AI agent** working interactively with the per
 
 ## Agent Operating Rules (Read First)
 
-1. **Go one step at a time.** Never dump the entire guide on the admin at once. Complete one clear sub-step, then wait for the admin's confirmation after any browser click, form entry, or decision.
-2. **Keep it plain and concrete.** Explain technical terms in one simple sentence, give exact button labels for browser steps, and give exact copy-paste terminal commands (or run commands for the admin if your environment has shell access, asking before creating cloud resources or pushing repos).
-3. **Never commit secrets to git.** Private SSH keys, OAuth client secrets, encryption keys, webhook secrets, and temporary `/tmp` YAML files must never be committed to any repository. Delete temporary key files from `/tmp` once uploaded to Secret Manager.
-4. **Never skip verification checks.** Confirm each milestone works (repo pushed, deploy succeeded, login works, webhook active, imported docs visible) before moving to the next step.
-5. **Save Mentor Setup for the end (Step 6).** Get the core team site, teammates, and documents working first, then configure mentor summaries, mentor codes, and mentor materials.
+1. **Use computer use, browser control, and terminal tools to do as much of the work as possible yourself.**
+   - **Assume the admin does not know where to find specific menus or functions** in Google Cloud Console, Cloudflare, GitHub settings, or CLI tools. Never send them off to hunt through cloud dashboards on their own when you can drive the browser or terminal directly.
+   - **Keep the human in the loop only for steps that truly require a human.** Whenever your environment supports computer use, Chrome / browser automation, or shell execution, run CLI commands directly (preferring `gh` and `gcloud` CLI over manual clicks whenever both exist) and operate the browser yourself for every web UI step (Google Cloud project setup, OAuth consent screen and credentials, redirect URIs, Cloudflare DNS if requested, GitHub deploy keys, and Team Brain `/settings`).
+   - **Navigate first, hand off briefly, then immediately take back control.** For example, if the admin does not have a Google Cloud profile or is not signed in yet, open Chrome (or your browser), navigate straight to the Google Cloud sign-in / signup page (`https://console.cloud.google.com/`), and ask the admin to sign in. As soon as they finish signing in, take over from there and do everything needed until the next step that absolutely requires a human.
+   - **What genuinely requires a human:** signing into accounts (passwords, 2FA, passkeys), solving CAPTCHAs or verification checks, entering billing / credit card details or accepting legal and billing terms, giving a quick OK before creating cloud resources or pushing repos, and making team decisions (team identity, visual design choice, teammate list, existing docs to import, mentor names). Everything else is your job.
+   - **If your current environment has no computer use or browser control:** tell the admin upfront (and let them know an environment with computer use or browser + terminal access makes setup much easier), then fall back to giving direct clickable URLs and exact step-by-step button labels so they never have to guess where a setting lives.
+2. **Go one milestone at a time without dumping the guide.** Never dump the entire playbook on the admin at once. When you are driving via terminal and computer use, chain mechanical steps smoothly and pause only at human-only gates, team decisions, or milestone checks. When falling back to manual instructions, go one clear sub-step at a time.
+3. **Keep it plain and concrete.** Explain technical terms in one simple sentence, briefly narrate what you are doing in the browser or terminal so the admin always stays oriented, and never assume familiarity with cloud console layouts (Google Cloud, Cloudflare, GitHub, etc.).
+4. **Never commit secrets to git.** Private SSH keys, OAuth client secrets, encryption keys, webhook secrets, and temporary `/tmp` YAML files must never be committed to any repository. Delete temporary key files from `/tmp` once uploaded to Secret Manager. When copying OAuth secrets from the browser via computer use, store them directly in Secret Manager without writing them to tracked files or repeating them unnecessarily in chat.
+5. **Never skip verification checks.** Confirm each milestone works (repo pushed, deploy succeeded, login works, webhook active, imported docs visible) before moving to the next step.
+6. **Save Mentor Setup for the end (Step 6).** Get the core team site, teammates, and documents working first, then configure mentor summaries, mentor codes, and mentor materials.
 
 ---
 
@@ -18,7 +24,8 @@ This playbook is written for **any AI agent** working interactively with the per
 
 Before running a single command, send the admin a clear, friendly message setting expectations:
 
-- **Time commitment**: This setup will most likely take **about 1 hour of continual work**, so plan to stay around and reply as we go (it can take **less if you are technical**).
+- **Time commitment**: This setup will most likely take **about 1 hour of continual work**, so plan to stay around and reply as we go (it can take **less with computer use or if you are technical**).
+- **How we will work**: Reassure the admin that they do not need to know how to navigate Google Cloud, GitHub, or Cloudflare. If you have computer use (browser control) and terminal access, let them know you will drive the browser and commands yourself and only ask them to step in for steps that truly require a human (signing in, entering billing details for the free trial, and making team decisions).
 - **Cost overview**:
   - Hosting a small team on **Google Cloud Run + Firestore + Secret Manager** normally costs **near zero** (often inside the free tier, typically under $1 to $2/month).
   - Every new Google Cloud user gets **$300 in free credits**, which more than covers hosting costs.
@@ -31,7 +38,7 @@ Before running a single command, send the admin a clear, friendly message settin
 
 Ask the admin: **"Ready to get started? Do you have a GitHub account and Google account handy?"** Wait for their reply before proceeding.
 
-Once they confirm, check which CLI tools are installed (`git`, `gh`, `gcloud`, `uv`, `python3`) and help install or authenticate (`gh auth login`, `gcloud auth login`) any that are missing.
+Once they confirm, check which CLI tools are installed (`git`, `gh`, `gcloud`, `uv`, `python3`) and install or authenticate (`gh auth login`, `gcloud auth login`) any that are missing, opening the browser sign-in page for the admin via computer use whenever login is required.
 
 ---
 
@@ -88,22 +95,22 @@ ssh-keygen -t ed25519 -N "" -C "<team>-brain-deploy-key" -f /tmp/team-brain-depl
 cat /tmp/team-brain-deploy-key.pub
 ```
 
-Walk the admin through adding the public key on GitHub (or use `gh repo deploy-key add` if they prefer CLI):
+Prefer adding the key directly via GitHub CLI so the admin does not have to touch the browser:
 
-- **In the browser**:
-  1. Open `https://github.com/<owner>/<team>-brain/settings/keys` (**Settings -> Deploy keys**).
-  2. Click **Add deploy key**.
-  3. Title: `Team Brain Cloud Run Server`.
-  4. Paste the entire `ssh-ed25519 ...` line from `/tmp/team-brain-deploy-key.pub` into the **Key** box.
-  5. Check **Allow write access** (required so teammates and AIs can commit changes).
-  6. Click **Add key**.
-- **Or via GitHub CLI**:
+- **Via GitHub CLI (preferred)**:
   ```bash
   gh repo deploy-key add /tmp/team-brain-deploy-key.pub \
     --repo <owner>/<team>-brain \
     --title "Team Brain Cloud Run Server" \
     --allow-write
   ```
+- **Or in the browser (use computer use to navigate and submit the form yourself; only pause if GitHub asks the admin for login, 2FA, or password confirmation)**:
+  1. Open `https://github.com/<owner>/<team>-brain/settings/keys` (**Settings -> Deploy keys**).
+  2. Click **Add deploy key**.
+  3. Title: `Team Brain Cloud Run Server`.
+  4. Paste the entire `ssh-ed25519 ...` line from `/tmp/team-brain-deploy-key.pub` into the **Key** box.
+  5. Check **Allow write access** (required so teammates and AIs can commit changes).
+  6. Click **Add key**.
 
 Keep `/tmp/team-brain-deploy-key` for Step 3.6 (we will store it in Google Secret Manager and delete both `/tmp/team-brain-deploy-key*` files right after).
 
@@ -158,9 +165,11 @@ We will deploy Team Brain to Google Cloud Run backed by Firestore, Secret Manage
 
 ### 3.1 Create a dedicated Google Cloud project & isolated `gcloud` config
 
-1. If the admin is new to Google Cloud, have them open `https://console.cloud.google.com/` and activate the **$300 free trial credits** first.
-2. Have them create a dedicated project (for example, `<team>-brain-1234`) and link their billing account (free trial credits cover usage).
-3. Create an isolated named `gcloud` configuration so this project never interferes with any other Google Cloud work:
+1. **Open Google Cloud Console via computer use (in Chrome or your browser)** and navigate directly to `https://console.cloud.google.com/`:
+   - If the admin is not signed in or does not have a Google Cloud profile yet, navigate straight to the Google sign-in / **$300 free trial** signup screen and pause for the admin to sign in, enter any required billing/card details, and accept Google Cloud's terms.
+   - As soon as the admin completes sign-in and billing activation, **take back control** and handle the rest yourself.
+2. **Create a dedicated project and link billing yourself** (using computer use in Google Cloud Console, or `gcloud projects create` once authenticated): create a project such as `<team>-brain-1234` and confirm the billing account (with free trial credits) is linked to it. Do not expect the admin to know where project creation or billing settings live in Google Cloud.
+3. Create an isolated named `gcloud` configuration so this project never interferes with any other Google Cloud work (when `gcloud auth login` opens a browser sign-in prompt, bring it up for the admin to sign in and approve, then resume automatically):
 
 ```bash
 export GCLOUD_CONFIG="<team>-brain"
@@ -221,7 +230,7 @@ gcloud projects add-iam-policy-binding "$GCP_PROJECT" \
 
 ### 3.5 Set up Google OAuth 2.0 Consent Screen & Web Client
 
-Walk the admin through the Google Cloud Console browser clicks (making sure `$GCP_PROJECT` is selected in the top project switcher):
+Do this directly in Google Cloud Console using computer use / browser control (make sure `$GCP_PROJECT` is selected in the top project switcher; assume the admin does not know where OAuth settings live in Google Cloud, and only pause if Google asks the admin to re-authenticate). If browser control is unavailable, walk the admin through these exact clicks:
 
 1. Open **APIs & Services -> OAuth consent screen** (or **Google Auth Platform -> Overview -> Get started** in the newer console UI):
    - **App name**: `<Your Brain Name>`
@@ -236,7 +245,7 @@ Walk the admin through the Google Cloud Console browser clicks (making sure `$GC
    - **Name**: `Team Brain Web + MCP`
    - Leave **Authorized redirect URIs** empty for now (we will add the exact two URLs right after Cloud Run prints your live URL in Step 3.8).
    - Click **Create**.
-4. Keep the modal open (or copy safely) to grab the **Client ID** and **Client Secret** for the next step. Do not paste secrets into committed files.
+4. Keep the modal open (or copy the **Client ID** and **Client Secret** directly into Secret Manager in the next step via computer use and terminal commands). Do not paste secrets into committed files.
 
 ### 3.6 Generate & store all 7 secrets in Secret Manager
 
@@ -268,7 +277,7 @@ gcloud secrets create brain-deploy-key \
 rm -f /tmp/team-brain-deploy-key /tmp/team-brain-deploy-key.pub
 ```
 
-Next, store the Google OAuth Client ID and Client Secret (prompting cleanly so they are not saved in shell history or files):
+Next, store the Google OAuth Client ID and Client Secret in Secret Manager (if you retrieved them via computer use, upload them directly via `gcloud secrets create` without saving them to any file or echoing the secret in chat; otherwise use this prompt so they are not saved in shell history or files):
 
 ```bash
 read -r -p "Paste Google OAuth Client ID: " OAUTH_CID
@@ -341,10 +350,10 @@ Wait for Cloud Run to finish building and print the live `Service URL`.
      --region "$GCP_REGION" \
      --update-env-vars="BASE_URL=${BASE_URL}"
    ```
-3. Walk the admin back to **Google Cloud Console -> APIs & Services -> Credentials** (or **Clients**) -> click their OAuth 2.0 Web Client (`Team Brain Web + MCP`) -> under **Authorized redirect URIs**, add **both** exact URLs:
+3. Using computer use / browser control (or guiding the admin if browser control is unavailable), navigate back to **Google Cloud Console -> APIs & Services -> Credentials** (or **Clients**), click the OAuth 2.0 Web Client (`Team Brain Web + MCP`), add **both** exact URLs under **Authorized redirect URIs**, and click **Save** (only pausing if Google prompts for sign-in):
    - `<BASE_URL>/portal/callback`
    - `<BASE_URL>/auth/callback`
-   Click **Save** (Google can take 1 to 2 minutes to propagate new redirect URIs).
+   *(Google can take 1 to 2 minutes to propagate new redirect URIs.)*
 
 ### 3.9 Wire instant GitHub push notices (`scripts/setup-push-notices.sh`)
 
@@ -370,11 +379,13 @@ Ask the admin if they want either of these optional extras (they can also add th
 - **Optional hard monthly spend guard (`budget-guard/`)**: Google Cloud budgets only send email alerts; `budget-guard/main.py` makes the cap hard by unlinking billing if monthly spend hits 90% of your budget (for example, $10/month). To enable it later, create a Pub/Sub topic `budget-alerts`, attach a Google Cloud Budget on `$GCP_PROJECT` publishing to `budget-alerts`, deploy `budget-guard/` as a private Cloud Run function using `--no-allow-unauthenticated` with `TARGET_PROJECT=$GCP_PROJECT` and `TRIGGER_SHARE=0.9`, grant its service account `roles/billing.projectManager` on `$GCP_PROJECT`, and wire an authenticated Pub/Sub push subscription from `budget-alerts` to the function. (Your content always remains safe in GitHub.)
 - **Optional free Cloudflare custom domain**: Your full web portal GUI and MCP server are already live together on Cloud Run. If the team also wants a branded custom domain (like `brain.yourteam.org`), Cloudflare's free plan provides free DNS and SSL: point DNS in Cloudflare to a Cloud Run domain mapping, update `BASE_URL`, and add the custom domain's two OAuth redirect URIs in Google Cloud Console.
 
+If the admin wants either optional extra, drive the Google Cloud Console (Billing Budgets / Pub/Sub) or Cloudflare dashboard via computer use as well, only pausing for account sign-in, billing, or domain confirmation, since the admin should not be expected to know where those controls live in Google Cloud or Cloudflare.
+
 ### 3.11 Verify live sign-in (Milestone Check!)
 
-Have the admin open `<BASE_URL>` in their browser and click **Sign in with Google**:
-- Google will show an **"App is not verified"** screen because the OAuth app is intentionally in private Testing mode. Tell the admin: click **Continue** (or **Advanced -> Go to ...**). That screen is completely normal for private Testing apps.
-- Confirm the admin lands on the Team Brain dashboard, sees their name in the sidebar, and can open a main paper (`thesis.md`).
+Open `<BASE_URL>` in the browser via computer use and click **Sign in with Google**, then pause for the admin to complete Google sign-in:
+- If the OAuth app was left in Testing mode (rather than published In production in Step 3.5), Google may show an **"App is not verified"** screen. Tell the admin to click **Continue** (or **Advanced -> Go to ...**). That screen is completely normal for private Testing apps.
+- Once the admin finishes signing in, verify (or confirm with them) that they land on the Team Brain dashboard, see their name in the sidebar, and can open a main paper (`thesis.md`).
 
 Do not move to Step 4 until the admin confirms sign-in works!
 
@@ -392,12 +403,12 @@ Ask the admin for a list of every teammate:
 
 ### 4.1 Add every teammate's Gmail to OAuth Test Users
 
-Walk the admin through Google Cloud Console:
+*(Skip this sub-step if you published the OAuth app to **In production** in Step 3.5. If you kept it in **Testing** mode, do this directly in Google Cloud Console via computer use, or walk the admin through it if browser control is unavailable.)*
 1. Open **APIs & Services -> OAuth consent screen** (or **Google Auth Platform -> Audience**).
 2. Under **Test users**, click **Add users**.
 3. Enter every teammate's Gmail address and click **Save**.
 
-Wait for the admin to confirm all teammate emails are saved in Test users.
+Verify all teammate emails are saved in Test users before proceeding.
 
 ### 4.2 Update `TEAM_JSON` on Cloud Run
 
@@ -498,7 +509,7 @@ Wait 2 seconds (the GitHub webhook syncs immediately!), then ask the admin to re
 
 ## Step 6: Mentor Setup (At the Very End, After Everything Above Works!)
 
-Now that the brain, teammates, and documents are live, walk the admin through `<BASE_URL>/settings` (**Admin -> Settings** in the sidebar).
+Now that the brain, teammates, and documents are live, open `<BASE_URL>/settings` (**Admin -> Settings** in the sidebar) via computer use (or guide the admin there). Ask the admin for their preferred summary mode and mentor names, then apply the selections and create the mentor codes in the UI yourself so the admin only has to review and copy each mentor's private code/invite.
 
 ### 6.1 Choose the AI meeting summary mode
 

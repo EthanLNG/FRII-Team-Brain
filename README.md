@@ -22,17 +22,17 @@ Your team gets canonical main papers with inline comments and edit proposals, me
 <sub>Screenshots show a demo team with sample data. The brain's name, tagline and mission come from each team's own settings.</sub>
 
 > [!IMPORTANT]
-> **AI Agents:** Read [SETUP.md](SETUP.md) before doing anything else and follow it step by step with the admin.
+> **AI Agents:** Read [SETUP.md](SETUP.md) before doing anything else. Handle as much of the setup as possible yourself using terminal commands and computer use (browser / Chrome automation), only bringing the admin into the loop for steps that truly require a human (such as signing in, billing details, or team decisions).
 
 ## Quick Start for Team Admins
 
 Copy and paste this short prompt directly into your AI agent (Claude, ChatGPT, Claude Code, Codex, Cursor, or Antigravity):
 
 ```text
-Set up Team Brain for my team using https://github.com/EthanLNG/FRII-Team-Brain. Read SETUP.md in the repo first and walk me through the entire setup step by step.
+Set up Team Brain for my team using https://github.com/EthanLNG/FRII-Team-Brain. Read SETUP.md in the repo first and handle as much of the setup as possible yourself using computer use (browser automation) and terminal commands, only pausing for me when a step truly requires a human (like signing in, billing, or team decisions).
 ```
 
-Your AI agent will walk you through the entire setup interactively: creating your own copy of the project and a private brain repository, deploying to Google Cloud Run, adding your teammates, importing your existing documents and meetings, and creating mentor access codes. Plan for about 1 hour of continual back-and-forth work (often less if you are technical).
+Your AI agent will drive as much of the setup as possible (using terminal tools and computer use when available) and only pause when your input is genuinely needed: creating your own copy of the project and a private brain repository, deploying to Google Cloud Run, adding your teammates, importing your existing documents and meetings, and creating mentor access codes. Plan for about 1 hour of setup time (often less with computer use or if you are technical).
 
 ## What Your Team Gets
 
